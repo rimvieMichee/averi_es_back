@@ -14,6 +14,8 @@ import { ContractsModule } from './contracts/contracts.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
+import { CompensationModule } from './compensation/compensation.module.js';
+import { PayrollModule } from './payroll/payroll.module.js';
 import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PlatformModule } from './platform/platform.module.js';
@@ -33,6 +35,8 @@ import { PlatformModule } from './platform/platform.module.js';
     EmployeesModule,
     DocumentsModule,
     UsersModule,
+    CompensationModule,
+    PayrollModule,
   ],
   controllers: [AppController, CompanyController],
   providers: [

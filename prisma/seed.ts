@@ -67,10 +67,13 @@ async function main() {
       code: 'DEMO-FICTIF', version: 1, country: 'BF', effectiveFrom: new Date('2026-01-01'), isDemo: true,
       parameters: {
         warning: 'REGLES FICTIVES - NE PAS UTILISER EN PRODUCTION',
-        employeeContribution: { code: 'DEMO_COTIS_SAL', rate: '0.05', ceiling: '500000' },
-        employerContribution: { code: 'DEMO_COTIS_PAT', rate: '0.10', ceiling: '500000' },
-        incomeTax: { code: 'DEMO_IMPOT', brackets: [{ upTo: '100000', rate: '0' }, { upTo: null, rate: '0.10' }] },
         rounding: { method: 'HALF_UP', scale: 0 },
+        prorata: { method: 'CALENDAR_DAYS' },
+        rules: [
+          { code: 'DEMO_COTIS_SAL', label: 'Cotisation salariale (FICTIVE)', type: 'EMPLOYEE_CONTRIBUTION', base: 'GROSS', method: 'RATE', rate: '0.05', ceiling: '500000' },
+          { code: 'DEMO_IMPOT', label: 'Impôt (FICTIF)', type: 'EMPLOYEE_DEDUCTION', base: 'NET_TAXABLE', method: 'BRACKETS', brackets: [{ upTo: '100000', rate: '0' }, { upTo: null, rate: '0.1' }] },
+          { code: 'DEMO_COTIS_PAT', label: 'Cotisation patronale (FICTIVE)', type: 'EMPLOYER_CONTRIBUTION', base: 'GROSS', method: 'RATE', rate: '0.1', ceiling: '500000' },
+        ],
       },
     },
   });

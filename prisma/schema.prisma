@@ -149,48 +149,49 @@ enum NotificationType {
 // ========== SAAS : ENTREPRISES, FORFAITS, ABONNEMENTS ==========
 
 model Company {
-  id        String        @id @default(uuid()) @db.Uuid
-  name      String
-  legalName String
-  sector    String?
-  ifu       String?
-  cnssNumber String?
-  address   String?
-  logoFileId String?      @db.Uuid
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  legalName    String
+  sector       String?
+  ifu          String?
+  cnssNumber   String?
+  address      String?
+  logoFileId   String?       @db.Uuid
   contactEmail String?
   contactPhone String?
-  status    CompanyStatus @default(ACTIVE)
-  createdById String?     @db.Uuid
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  status       CompanyStatus @default(ACTIVE)
+  createdById  String?       @db.Uuid
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
-  settings        CompanySettings?
-  subscriptions   Subscription[]
-  invoices        SubscriptionInvoice[]
-  memberships     CompanyMembership[]
-  roles           Role[]
-  establishments  Establishment[]
-  departments     Department[]
-  positions       Position[]
-  employees       Employee[]
-  assignments     EmployeeAssignment[]
-  histories       EmployeeHistory[]
-  contracts       EmploymentContract[]
-  documents       EmployeeDocument[]
-  salaryHistories SalaryHistory[]
-  salaryComponents SalaryComponent[]
+  settings           CompanySettings?
+  subscriptions      Subscription[]
+  invoices           SubscriptionInvoice[]
+  memberships        CompanyMembership[]
+  roles              Role[]
+  establishments     Establishment[]
+  departments        Department[]
+  positions          Position[]
+  employees          Employee[]
+  assignments        EmployeeAssignment[]
+  histories          EmployeeHistory[]
+  contracts          EmploymentContract[]
+  documents          EmployeeDocument[]
+  salaryHistories    SalaryHistory[]
+  salaryComponents   SalaryComponent[]
   employeeComponents EmployeeSalaryComponent[]
-  periods         PayrollPeriod[]
-  payrolls        Payroll[]
-  approvals       PayrollApproval[]
-  payslips        Payslip[]
-  adjustments     PayrollAdjustment[]
-  payments        Payment[]
-  allocations     PaymentAllocation[]
-  files           StoredFile[]
-  notifications   Notification[]
-  auditLogs       AuditLog[]
-  invitations     Invitation[]
+  periods            PayrollPeriod[]
+  payrolls           Payroll[]
+  approvals          PayrollApproval[]
+  payslips           Payslip[]
+  adjustments        PayrollAdjustment[]
+  payments           Payment[]
+  allocations        PaymentAllocation[]
+  files              StoredFile[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  invitations        Invitation[]
+  payrollVariables   PayrollVariable[]
 
   @@unique([ifu])
   @@index([status])
@@ -198,19 +199,19 @@ model Company {
 }
 
 model CompanySettings {
-  companyId     String  @id @db.Uuid
-  currency      String  @default("XOF")
-  timezone      String  @default("Africa/Ouagadougou")
-  locale        String  @default("fr-BF")
-  fiscalYearStartMonth Int @default(1)
-  payDayOfMonth Int?
-  contractAlertDays Int @default(30)
+  companyId                  String   @id @db.Uuid
+  currency                   String   @default("XOF")
+  timezone                   String   @default("Africa/Ouagadougou")
+  locale                     String   @default("fr-BF")
+  fiscalYearStartMonth       Int      @default(1)
+  payDayOfMonth              Int?
+  contractAlertDays          Int      @default(30)
   // ========== Politique de séparation des tâches : exception explicite et tracée pour petites entreprises ==========
-  allowSelfApprovalException Boolean @default(false)
-  graceDays     Int     @default(15)
+  allowSelfApprovalException Boolean  @default(false)
+  graceDays                  Int      @default(15)
   // ========== Jeu de règles de paie épinglé par défaut ==========
-  defaultRuleSetCode String?
-  updatedAt     DateTime @updatedAt
+  defaultRuleSetCode         String?
+  updatedAt                  DateTime @updatedAt
 
   company Company @relation(fields: [companyId], references: [id])
 
@@ -218,18 +219,18 @@ model CompanySettings {
 }
 
 model Plan {
-  id          String        @id @default(uuid()) @db.Uuid
-  code        String        @unique
-  name        String
-  description String?
+  id            String        @id @default(uuid()) @db.Uuid
+  code          String        @unique
+  name          String
+  description   String?
   billingPeriod BillingPeriod
-  price       Decimal       @db.Decimal(18, 2)
-  currency    String        @default("XOF")
+  price         Decimal       @db.Decimal(18, 2)
+  currency      String        @default("XOF")
   // ========== Limites et modules inclus (JSON : maxUsers, maxEstablishments, modules...) ==========
-  limits      Json          @default("{}")
-  isActive    Boolean       @default(true)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  limits        Json          @default("{}")
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   subscriptions Subscription[]
 
@@ -237,21 +238,21 @@ model Plan {
 }
 
 model Subscription {
-  id          String             @id @default(uuid()) @db.Uuid
-  companyId   String             @db.Uuid
-  planId      String             @db.Uuid
+  id            String             @id @default(uuid()) @db.Uuid
+  companyId     String             @db.Uuid
+  planId        String             @db.Uuid
   billingPeriod BillingPeriod
-  status      SubscriptionStatus @default(PENDING)
-  startsAt    DateTime
-  endsAt      DateTime
+  status        SubscriptionStatus @default(PENDING)
+  startsAt      DateTime
+  endsAt        DateTime
   // ========== Historisation des changements de forfait : une ligne par période d'effet ==========
-  priceSnapshot Decimal          @db.Decimal(18, 2)
-  currency    String             @default("XOF")
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  priceSnapshot Decimal            @db.Decimal(18, 2)
+  currency      String             @default("XOF")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
-  company  Company @relation(fields: [companyId], references: [id])
-  plan     Plan    @relation(fields: [planId], references: [id])
+  company  Company               @relation(fields: [companyId], references: [id])
+  plan     Plan                  @relation(fields: [planId], references: [id])
   invoices SubscriptionInvoice[]
 
   @@index([companyId, status])
@@ -271,8 +272,8 @@ model SubscriptionInvoice {
   dueAt          DateTime?
   createdAt      DateTime      @default(now())
 
-  company      Company      @relation(fields: [companyId], references: [id])
-  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  company      Company               @relation(fields: [companyId], references: [id])
+  subscription Subscription          @relation(fields: [subscriptionId], references: [id])
   payments     SubscriptionPayment[]
 
   @@index([companyId, status])
@@ -280,15 +281,15 @@ model SubscriptionInvoice {
 }
 
 model SubscriptionPayment {
-  id        String   @id @default(uuid()) @db.Uuid
-  invoiceId String   @db.Uuid
-  amount    Decimal  @db.Decimal(18, 2)
-  method    PaymentMethod
-  reference String?
+  id             String        @id @default(uuid()) @db.Uuid
+  invoiceId      String        @db.Uuid
+  amount         Decimal       @db.Decimal(18, 2)
+  method         PaymentMethod
+  reference      String?
   // ========== Idempotence des webhooks et règlements d'abonnement ==========
-  idempotencyKey String @unique
-  paidAt    DateTime
-  createdAt DateTime @default(now())
+  idempotencyKey String        @unique
+  paidAt         DateTime
+  createdAt      DateTime      @default(now())
 
   invoice SubscriptionInvoice @relation(fields: [invoiceId], references: [id])
 
@@ -322,19 +323,19 @@ model User {
 }
 
 model RefreshToken {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @db.Uuid
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
   // ========== Famille de rotation : réutilisation détectée => révocation de toute la famille ==========
-  familyId   String    @db.Uuid
-  tokenHash  String    @unique
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  replacedById String? @db.Uuid
+  familyId        String    @db.Uuid
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  replacedById    String?   @db.Uuid
   // ========== Entreprise active de la session, reportée à chaque rotation ==========
-  activeCompanyId String? @db.Uuid
-  ip         String?
-  userAgent  String?
-  createdAt  DateTime  @default(now())
+  activeCompanyId String?   @db.Uuid
+  ip              String?
+  userAgent       String?
+  createdAt       DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id])
 
@@ -358,19 +359,19 @@ model PasswordResetToken {
 }
 
 model Invitation {
-  id         String    @id @default(uuid()) @db.Uuid
-  companyId  String    @db.Uuid
-  email      String
-  firstName  String?
-  lastName   String?
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @db.Uuid
+  email       String
+  firstName   String?
+  lastName    String?
   // ========== Invitation d'un employé : lie le compte créé à la fiche employé ==========
-  employeeId String?   @db.Uuid
-  roleCodes  String[]
-  tokenHash  String    @unique
-  expiresAt  DateTime
-  acceptedAt DateTime?
-  invitedById String?  @db.Uuid
-  createdAt  DateTime  @default(now())
+  employeeId  String?   @db.Uuid
+  roleCodes   String[]
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  invitedById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
 
   company Company @relation(fields: [companyId], references: [id])
 
@@ -379,16 +380,16 @@ model Invitation {
 }
 
 model CompanyMembership {
-  id        String           @id @default(uuid()) @db.Uuid
-  companyId String           @db.Uuid
-  userId    String           @db.Uuid
-  status    MembershipStatus @default(INVITED)
+  id           String           @id @default(uuid()) @db.Uuid
+  companyId    String           @db.Uuid
+  userId       String           @db.Uuid
+  status       MembershipStatus @default(INVITED)
   lastActiveAt DateTime?
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id])
-  user    User    @relation(fields: [userId], references: [id])
+  company Company          @relation(fields: [companyId], references: [id])
+  user    User             @relation(fields: [userId], references: [id])
   roles   MembershipRole[]
 
   @@unique([companyId, id])
@@ -397,9 +398,9 @@ model CompanyMembership {
 }
 
 model Permission {
-  id          String @id @default(uuid()) @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
   // ========== Format module.action, ex : payroll.approve ==========
-  code        String @unique
+  code        String  @unique
   description String?
 
   roles RolePermission[]
@@ -416,7 +417,7 @@ model Role {
   isSystem  Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  company     Company @relation(fields: [companyId], references: [id])
+  company     Company          @relation(fields: [companyId], references: [id])
   permissions RolePermission[]
   members     MembershipRole[]
 
@@ -460,7 +461,7 @@ model Establishment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company     Company @relation(fields: [companyId], references: [id])
+  company     Company              @relation(fields: [companyId], references: [id])
   assignments EmployeeAssignment[]
 
   @@unique([companyId, id])
@@ -469,19 +470,19 @@ model Establishment {
 }
 
 model Department {
-  id        String   @id @default(uuid()) @db.Uuid
-  companyId String   @db.Uuid
-  name      String
-  code      String
-  parentId  String?  @db.Uuid
-  managerEmployeeId String? @db.Uuid
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(uuid()) @db.Uuid
+  companyId         String   @db.Uuid
+  name              String
+  code              String
+  parentId          String?  @db.Uuid
+  managerEmployeeId String?  @db.Uuid
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  company     Company      @relation(fields: [companyId], references: [id])
-  parent      Department?  @relation("DepartmentTree", fields: [companyId, parentId], references: [companyId, id])
-  children    Department[] @relation("DepartmentTree")
+  company     Company              @relation(fields: [companyId], references: [id])
+  parent      Department?          @relation("DepartmentTree", fields: [companyId, parentId], references: [companyId, id])
+  children    Department[]         @relation("DepartmentTree")
   assignments EmployeeAssignment[]
 
   @@unique([companyId, id])
@@ -501,7 +502,7 @@ model Position {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  company     Company @relation(fields: [companyId], references: [id])
+  company     Company              @relation(fields: [companyId], references: [id])
   assignments EmployeeAssignment[]
 
   @@unique([companyId, id])
@@ -512,30 +513,30 @@ model Position {
 // ========== PERSONNEL ==========
 
 model Employee {
-  id             String         @id @default(uuid()) @db.Uuid
-  companyId      String         @db.Uuid
-  employeeNumber String
+  id                   String         @id @default(uuid()) @db.Uuid
+  companyId            String         @db.Uuid
+  employeeNumber       String
   // ========== Lien optionnel vers le compte de connexion (espace employé) ==========
-  userId         String?        @db.Uuid
-  firstName      String
-  lastName       String
-  birthDate      DateTime?      @db.Date
-  gender         String?
-  email          String?
-  phone          String?
-  address        String?
-  hireDate       DateTime       @db.Date
-  exitDate       DateTime?      @db.Date
-  status         EmployeeStatus @default(ACTIVE)
+  userId               String?        @db.Uuid
+  firstName            String
+  lastName             String
+  birthDate            DateTime?      @db.Date
+  gender               String?
+  email                String?
+  phone                String?
+  address              String?
+  hireDate             DateTime       @db.Date
+  exitDate             DateTime?      @db.Date
+  status               EmployeeStatus @default(ACTIVE)
   // ========== Données sensibles : contact d'urgence, n° CNSS individuel, compte de paiement masqué ==========
-  emergencyContact Json?
-  cnssNumber     String?
+  emergencyContact     Json?
+  cnssNumber           String?
   paymentAccountMasked String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
-  company     Company @relation(fields: [companyId], references: [id])
-  user        User?   @relation(fields: [userId], references: [id])
+  company     Company                   @relation(fields: [companyId], references: [id])
+  user        User?                     @relation(fields: [userId], references: [id])
   assignments EmployeeAssignment[]
   histories   EmployeeHistory[]
   contracts   EmploymentContract[]
@@ -543,6 +544,7 @@ model Employee {
   salaries    SalaryHistory[]
   components  EmployeeSalaryComponent[]
   payrolls    Payroll[]
+  variables   PayrollVariable[]
 
   @@unique([companyId, id])
   @@unique([companyId, employeeNumber])
@@ -553,17 +555,17 @@ model Employee {
 }
 
 model EmployeeAssignment {
-  id              String    @id @default(uuid()) @db.Uuid
-  companyId       String    @db.Uuid
-  employeeId      String    @db.Uuid
-  establishmentId String    @db.Uuid
-  departmentId    String    @db.Uuid
-  positionId      String    @db.Uuid
-  managerEmployeeId String? @db.Uuid
-  effectiveFrom   DateTime  @db.Date
-  effectiveTo     DateTime? @db.Date
-  createdById     String?   @db.Uuid
-  createdAt       DateTime  @default(now())
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @db.Uuid
+  employeeId        String    @db.Uuid
+  establishmentId   String    @db.Uuid
+  departmentId      String    @db.Uuid
+  positionId        String    @db.Uuid
+  managerEmployeeId String?   @db.Uuid
+  effectiveFrom     DateTime  @db.Date
+  effectiveTo       DateTime? @db.Date
+  createdById       String?   @db.Uuid
+  createdAt         DateTime  @default(now())
 
   company       Company       @relation(fields: [companyId], references: [id])
   employee      Employee      @relation(fields: [companyId, employeeId], references: [companyId, id])
@@ -593,23 +595,23 @@ model EmployeeHistory {
 }
 
 model EmploymentContract {
-  id           String         @id @default(uuid()) @db.Uuid
-  companyId    String         @db.Uuid
-  employeeId   String         @db.Uuid
+  id                 String         @id @default(uuid()) @db.Uuid
+  companyId          String         @db.Uuid
+  employeeId         String         @db.Uuid
   // ========== Type paramétrable : CDI, CDD, STAGE, PRESTATION ou type défini par l'entreprise ==========
-  contractType String
-  startDate    DateTime       @db.Date
-  endDate      DateTime?      @db.Date
-  trialEndDate DateTime?      @db.Date
-  jobTitle     String?
-  contractualSalary Decimal?  @db.Decimal(18, 2)
-  status       ContractStatus @default(DRAFT)
+  contractType       String
+  startDate          DateTime       @db.Date
+  endDate            DateTime?      @db.Date
+  trialEndDate       DateTime?      @db.Date
+  jobTitle           String?
+  contractualSalary  Decimal?       @db.Decimal(18, 2)
+  status             ContractStatus @default(DRAFT)
   // ========== Renouvellement / avenant : contrat précédent ==========
-  previousContractId String?  @db.Uuid
-  fileId       String?        @db.Uuid
-  createdById  String?        @db.Uuid
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  previousContractId String?        @db.Uuid
+  fileId             String?        @db.Uuid
+  createdById        String?        @db.Uuid
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   company  Company  @relation(fields: [companyId], references: [id])
   employee Employee @relation(fields: [companyId, employeeId], references: [companyId, id])
@@ -621,19 +623,19 @@ model EmploymentContract {
 }
 
 model StoredFile {
-  id          String   @id @default(uuid()) @db.Uuid
-  companyId   String?  @db.Uuid
+  id           String           @id @default(uuid()) @db.Uuid
+  companyId    String?          @db.Uuid
   // ========== Clé objet : companyId/catégorie/uuid ; jamais le nom d'origine ==========
-  storageKey  String   @unique
+  storageKey   String           @unique
   originalName String
-  mimeType    String
-  sizeBytes   Int
-  sha256      String
-  category    DocumentCategory @default(OTHER)
-  uploadedById String? @db.Uuid
-  createdAt   DateTime @default(now())
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  category     DocumentCategory @default(OTHER)
+  uploadedById String?          @db.Uuid
+  createdAt    DateTime         @default(now())
 
-  company   Company?   @relation(fields: [companyId], references: [id])
+  company   Company?           @relation(fields: [companyId], references: [id])
   documents EmployeeDocument[]
   payslips  Payslip[]
 
@@ -642,18 +644,18 @@ model StoredFile {
 }
 
 model EmployeeDocument {
-  id         String           @id @default(uuid()) @db.Uuid
-  companyId  String           @db.Uuid
-  employeeId String           @db.Uuid
-  fileId     String           @db.Uuid
-  category   DocumentCategory
-  title      String
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @db.Uuid
+  employeeId  String           @db.Uuid
+  fileId      String           @db.Uuid
+  category    DocumentCategory
+  title       String
   // ========== Publié = visible par l'employé concerné ==========
-  isPublished Boolean         @default(false)
-  isSensitive Boolean         @default(false)
-  expiresAt  DateTime?
-  archivedAt DateTime?
-  createdAt  DateTime         @default(now())
+  isPublished Boolean          @default(false)
+  isSensitive Boolean          @default(false)
+  expiresAt   DateTime?
+  archivedAt  DateTime?
+  createdAt   DateTime         @default(now())
 
   company  Company    @relation(fields: [companyId], references: [id])
   employee Employee   @relation(fields: [companyId, employeeId], references: [companyId, id])
@@ -685,21 +687,22 @@ model SalaryHistory {
 }
 
 model SalaryComponent {
-  id        String              @id @default(uuid()) @db.Uuid
-  companyId String              @db.Uuid
-  code      String
-  label     String
-  type      SalaryComponentType
-  nature    ComponentNature     @default(FIXED)
+  id             String              @id @default(uuid()) @db.Uuid
+  companyId      String              @db.Uuid
+  code           String
+  label          String
+  type           SalaryComponentType
+  nature         ComponentNature     @default(FIXED)
   // ========== Intégration au brut / à l'assiette selon règles validées ==========
-  inGross       Boolean         @default(true)
-  taxable       Boolean         @default(true)
-  roundingMethod String         @default("HALF_UP")
-  isActive  Boolean             @default(true)
-  createdAt DateTime            @default(now())
+  inGross        Boolean             @default(true)
+  taxable        Boolean             @default(true)
+  roundingMethod String              @default("HALF_UP")
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
 
-  company   Company @relation(fields: [companyId], references: [id])
+  company            Company                   @relation(fields: [companyId], references: [id])
   employeeComponents EmployeeSalaryComponent[]
+  variables          PayrollVariable[]
 
   @@unique([companyId, id])
   @@unique([companyId, code])
@@ -728,21 +731,21 @@ model EmployeeSalaryComponent {
 // ========== PAIE ==========
 
 model PayrollRuleVersion {
-  id          String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
   // ========== Code du jeu de règles (ex : DEMO-FICTIF), pays, version, dates d'effet ==========
-  code        String
-  country     String    @default("BF")
-  version     Int
-  effectiveFrom DateTime @db.Date
-  effectiveTo DateTime? @db.Date
+  code          String
+  country       String    @default("BF")
+  version       Int
+  effectiveFrom DateTime  @db.Date
+  effectiveTo   DateTime? @db.Date
   // ========== Règles de démonstration FICTIVES : non utilisables pour une approbation en production ==========
-  isDemo      Boolean   @default(true)
+  isDemo        Boolean   @default(true)
   // ========== Validation métier par un professionnel de la paie ==========
-  validatedBy String?
-  validatedAt DateTime?
+  validatedBy   String?
+  validatedAt   DateTime?
   // ========== Paramètres : assiettes, taux, plafonds, seuils, exonérations, arrondis ==========
-  parameters  Json
-  createdAt   DateTime  @default(now())
+  parameters    Json
+  createdAt     DateTime  @default(now())
 
   periods PayrollPeriod[]
 
@@ -770,6 +773,7 @@ model PayrollPeriod {
   ruleVersion PayrollRuleVersion @relation(fields: [ruleVersionId], references: [id])
   payrolls    Payroll[]
   approvals   PayrollApproval[]
+  variables   PayrollVariable[]
 
   @@unique([companyId, id])
   @@unique([companyId, year, month])
@@ -778,30 +782,30 @@ model PayrollPeriod {
 }
 
 model Payroll {
-  id          String        @id @default(uuid()) @db.Uuid
-  companyId   String        @db.Uuid
-  periodId    String        @db.Uuid
-  employeeId  String        @db.Uuid
-  status      PayrollStatus @default(DRAFT)
-  grossAmount Decimal       @db.Decimal(18, 2) @default(0)
-  deductions  Decimal       @db.Decimal(18, 2) @default(0)
-  netAmount   Decimal       @db.Decimal(18, 2) @default(0)
-  employerCost Decimal      @db.Decimal(18, 2) @default(0)
+  id                 String        @id @default(uuid()) @db.Uuid
+  companyId          String        @db.Uuid
+  periodId           String        @db.Uuid
+  employeeId         String        @db.Uuid
+  status             PayrollStatus @default(DRAFT)
+  grossAmount        Decimal       @default(0) @db.Decimal(18, 2)
+  deductions         Decimal       @default(0) @db.Decimal(18, 2)
+  netAmount          Decimal       @default(0) @db.Decimal(18, 2)
+  employerCost       Decimal       @default(0) @db.Decimal(18, 2)
   // ========== Montant déjà payé : dénormalisé, recalculé depuis les allocations confirmées ==========
-  paidAmount  Decimal       @db.Decimal(18, 2) @default(0)
-  calculationVersion Int    @default(1)
+  paidAmount         Decimal       @default(0) @db.Decimal(18, 2)
+  calculationVersion Int           @default(1)
   // ========== Snapshot figé des entrées du calcul ==========
-  inputSnapshot Json?
-  anomalies   Json          @default("[]")
-  calculatedAt DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  inputSnapshot      Json?
+  anomalies          Json          @default("[]")
+  calculatedAt       DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
-  company  Company       @relation(fields: [companyId], references: [id])
-  period   PayrollPeriod @relation(fields: [companyId, periodId], references: [companyId, id])
-  employee Employee      @relation(fields: [companyId, employeeId], references: [companyId, id])
-  items    PayrollItem[]
-  payslips Payslip[]
+  company     Company             @relation(fields: [companyId], references: [id])
+  period      PayrollPeriod       @relation(fields: [companyId, periodId], references: [companyId, id])
+  employee    Employee            @relation(fields: [companyId, employeeId], references: [companyId, id])
+  items       PayrollItem[]
+  payslips    Payslip[]
   adjustments PayrollAdjustment[]
   allocations PaymentAllocation[]
 
@@ -812,18 +816,18 @@ model Payroll {
 }
 
 model PayrollItem {
-  id             String              @id @default(uuid()) @db.Uuid
-  companyId      String              @db.Uuid
-  payrollId      String              @db.Uuid
-  componentCode  String
-  labelSnapshot  String
-  type           SalaryComponentType
-  baseAmount     Decimal             @db.Decimal(18, 2)
-  rateSnapshot   Decimal?            @db.Decimal(12, 6)
-  amount         Decimal             @db.Decimal(18, 2)
+  id            String              @id @default(uuid()) @db.Uuid
+  companyId     String              @db.Uuid
+  payrollId     String              @db.Uuid
+  componentCode String
+  labelSnapshot String
+  type          SalaryComponentType
+  baseAmount    Decimal             @db.Decimal(18, 2)
+  rateSnapshot  Decimal?            @db.Decimal(12, 6)
+  amount        Decimal             @db.Decimal(18, 2)
   // ========== Explication de la ligne : règle, plafond, arrondi appliqués ==========
-  explanation    Json?
-  sortOrder      Int                 @default(0)
+  explanation   Json?
+  sortOrder     Int                 @default(0)
 
   payroll Payroll @relation(fields: [companyId, payrollId], references: [companyId, id])
 
@@ -832,16 +836,16 @@ model PayrollItem {
 }
 
 model PayrollApproval {
-  id         String           @id @default(uuid()) @db.Uuid
-  companyId  String           @db.Uuid
-  periodId   String           @db.Uuid
-  approverId String           @db.Uuid
-  decision   ApprovalDecision @default(PENDING)
-  comment    String?
+  id                      String           @id @default(uuid()) @db.Uuid
+  companyId               String           @db.Uuid
+  periodId                String           @db.Uuid
+  approverId              String           @db.Uuid
+  decision                ApprovalDecision @default(PENDING)
+  comment                 String?
   // ========== Exception explicite à la séparation des tâches, toujours tracée ==========
-  isSelfApprovalException Boolean @default(false)
-  decidedAt  DateTime?
-  createdAt  DateTime         @default(now())
+  isSelfApprovalException Boolean          @default(false)
+  decidedAt               DateTime?
+  createdAt               DateTime         @default(now())
 
   company Company       @relation(fields: [companyId], references: [id])
   period  PayrollPeriod @relation(fields: [companyId, periodId], references: [companyId, id])
@@ -851,13 +855,13 @@ model PayrollApproval {
 }
 
 model PayrollAdjustment {
-  id         String   @id @default(uuid()) @db.Uuid
-  companyId  String   @db.Uuid
-  payrollId  String   @db.Uuid
-  reason     String
-  amount     Decimal  @db.Decimal(18, 2)
-  createdById String  @db.Uuid
-  createdAt  DateTime @default(now())
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  payrollId   String   @db.Uuid
+  reason      String
+  amount      Decimal  @db.Decimal(18, 2)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
 
   company Company @relation(fields: [companyId], references: [id])
   payroll Payroll @relation(fields: [companyId, payrollId], references: [companyId, id])
@@ -866,16 +870,16 @@ model PayrollAdjustment {
 }
 
 model Payslip {
-  id          String   @id @default(uuid()) @db.Uuid
-  companyId   String   @db.Uuid
-  payrollId   String   @db.Uuid
-  number      String   @unique
-  version     Int      @default(1)
-  fileId      String   @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  companyId    String    @db.Uuid
+  payrollId    String    @db.Uuid
+  number       String    @unique
+  version      Int       @default(1)
+  fileId       String    @db.Uuid
   // ========== Snapshot immuable de la paie approuvée au moment de la génération ==========
-  snapshot    Json
-  generatedAt DateTime @default(now())
-  publishedAt DateTime?
+  snapshot     Json
+  generatedAt  DateTime  @default(now())
+  publishedAt  DateTime?
   supersededAt DateTime?
 
   company Company    @relation(fields: [companyId], references: [id])
@@ -889,23 +893,23 @@ model Payslip {
 // ========== PAIEMENTS ==========
 
 model Payment {
-  id          String        @id @default(uuid()) @db.Uuid
-  companyId   String        @db.Uuid
-  amount      Decimal       @db.Decimal(18, 2)
-  method      PaymentMethod
-  reference   String?
-  status      PaymentStatus @default(PENDING)
-  paidAt      DateTime
+  id                String        @id @default(uuid()) @db.Uuid
+  companyId         String        @db.Uuid
+  amount            Decimal       @db.Decimal(18, 2)
+  method            PaymentMethod
+  reference         String?
+  status            PaymentStatus @default(PENDING)
+  paidAt            DateTime
   // ========== Clé d'idempotence : unique par entreprise ==========
-  idempotencyKey String
-  recordedById String       @db.Uuid
-  proofFileId String?       @db.Uuid
+  idempotencyKey    String
+  recordedById      String        @db.Uuid
+  proofFileId       String?       @db.Uuid
   // ========== Annulation : le paiement initial est conservé, une trace de contre-passation est créée ==========
-  reversedPaymentId String? @db.Uuid
-  note        String?
-  createdAt   DateTime      @default(now())
+  reversedPaymentId String?       @db.Uuid
+  note              String?
+  createdAt         DateTime      @default(now())
 
-  company     Company @relation(fields: [companyId], references: [id])
+  company     Company             @relation(fields: [companyId], references: [id])
   allocations PaymentAllocation[]
 
   @@unique([companyId, id])
@@ -915,11 +919,11 @@ model Payment {
 }
 
 model PaymentAllocation {
-  id        String  @id @default(uuid()) @db.Uuid
-  companyId String  @db.Uuid
-  paymentId String  @db.Uuid
-  payrollId String  @db.Uuid
-  amount    Decimal @db.Decimal(18, 2)
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  paymentId String   @db.Uuid
+  payrollId String   @db.Uuid
+  amount    Decimal  @db.Decimal(18, 2)
   createdAt DateTime @default(now())
 
   company Company @relation(fields: [companyId], references: [id])
@@ -971,4 +975,26 @@ model AuditLog {
   @@index([resourceType, resourceId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+// ========== Éléments variables saisis pour une période de paie (primes, retenues exceptionnelles) ==========
+model PayrollVariable {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  periodId    String   @db.Uuid
+  employeeId  String   @db.Uuid
+  componentId String   @db.Uuid
+  amount      Decimal  @db.Decimal(18, 2)
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  company   Company         @relation(fields: [companyId], references: [id])
+  period    PayrollPeriod   @relation(fields: [companyId, periodId], references: [companyId, id])
+  employee  Employee        @relation(fields: [companyId, employeeId], references: [companyId, id])
+  component SalaryComponent @relation(fields: [companyId, componentId], references: [companyId, id])
+
+  @@unique([periodId, employeeId, componentId])
+  @@index([companyId, periodId])
+  @@map("payroll_variables")
 }
