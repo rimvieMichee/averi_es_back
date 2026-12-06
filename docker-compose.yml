@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: averi
       POSTGRES_PASSWORD: averi_dev_only
       POSTGRES_DB: averi
-    ports: ["5432:5432"]
+    ports: ["5442:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U averi"]

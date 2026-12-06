@@ -8,3 +8,7 @@ coverage
 .DS_Store
 .claude
 .agents
+
+/src/generated/prisma
+.windsurf
+skills-lock.json

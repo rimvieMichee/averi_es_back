@@ -1,0 +1,968 @@
+// ========== Averi : schéma de données MVP (multi-tenant, schéma partagé) ==========
+// ========== Règles : UUID, Decimal pour les montants, companyId partout, FK composées (companyId, id) ==========
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ========== ENUMS ==========
+
+enum CompanyStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  GRACE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  SUSPENDED
+  NOTICE
+  EXITED
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum SalaryComponentType {
+  EARNING
+  EMPLOYEE_DEDUCTION
+  EMPLOYEE_CONTRIBUTION
+  EMPLOYER_CONTRIBUTION
+  INFORMATION
+}
+
+enum ComponentNature {
+  FIXED
+  VARIABLE
+}
+
+enum PayrollPeriodStatus {
+  DRAFT
+  CALCULATING
+  NEEDS_REVIEW
+  SUBMITTED
+  REJECTED
+  APPROVED
+  PAYMENT_IN_PROGRESS
+  CLOSED
+  CANCELLED
+}
+
+enum PayrollStatus {
+  DRAFT
+  CALCULATED
+  APPROVED
+  PARTIALLY_PAID
+  PAID
+  ADJUSTED
+  CANCELLED
+}
+
+enum ApprovalDecision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+  REVERSED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  MOBILE_MONEY
+  CHEQUE
+}
+
+enum DocumentCategory {
+  CONTRACT
+  IDENTITY
+  DIPLOMA
+  CERTIFICATE
+  PAYSLIP
+  OTHER
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+enum NotificationType {
+  CONTRACT_EXPIRING
+  PAYROLL_TO_APPROVE
+  PAYROLL_REJECTED
+  PAYSLIP_AVAILABLE
+  SUBSCRIPTION_DUE
+}
+
+// ========== SAAS : ENTREPRISES, FORFAITS, ABONNEMENTS ==========
+
+model Company {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String
+  legalName String
+  sector    String?
+  ifu       String?
+  cnssNumber String?
+  address   String?
+  logoFileId String?      @db.Uuid
+  contactEmail String?
+  contactPhone String?
+  status    CompanyStatus @default(ACTIVE)
+  createdById String?     @db.Uuid
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  settings        CompanySettings?
+  subscriptions   Subscription[]
+  invoices        SubscriptionInvoice[]
+  memberships     CompanyMembership[]
+  roles           Role[]
+  establishments  Establishment[]
+  departments     Department[]
+  positions       Position[]
+  employees       Employee[]
+  assignments     EmployeeAssignment[]
+  histories       EmployeeHistory[]
+  contracts       EmploymentContract[]
+  documents       EmployeeDocument[]
+  salaryHistories SalaryHistory[]
+  salaryComponents SalaryComponent[]
+  employeeComponents EmployeeSalaryComponent[]
+  periods         PayrollPeriod[]
+  payrolls        Payroll[]
+  approvals       PayrollApproval[]
+  payslips        Payslip[]
+  adjustments     PayrollAdjustment[]
+  payments        Payment[]
+  allocations     PaymentAllocation[]
+  files           StoredFile[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  invitations     Invitation[]
+
+  @@unique([ifu])
+  @@index([status])
+  @@map("companies")
+}
+
+model CompanySettings {
+  companyId     String  @id @db.Uuid
+  currency      String  @default("XOF")
+  timezone      String  @default("Africa/Ouagadougou")
+  locale        String  @default("fr-BF")
+  fiscalYearStartMonth Int @default(1)
+  payDayOfMonth Int?
+  contractAlertDays Int @default(30)
+  // ========== Politique de séparation des tâches : exception explicite et tracée pour petites entreprises ==========
+  allowSelfApprovalException Boolean @default(false)
+  graceDays     Int     @default(15)
+  // ========== Jeu de règles de paie épinglé par défaut ==========
+  defaultRuleSetCode String?
+  updatedAt     DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@map("company_settings")
+}
+
+model Plan {
+  id          String        @id @default(uuid()) @db.Uuid
+  code        String        @unique
+  name        String
+  description String?
+  billingPeriod BillingPeriod
+  price       Decimal       @db.Decimal(18, 2)
+  currency    String        @default("XOF")
+  // ========== Limites et modules inclus (JSON : maxUsers, maxEstablishments, modules...) ==========
+  limits      Json          @default("{}")
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id          String             @id @default(uuid()) @db.Uuid
+  companyId   String             @db.Uuid
+  planId      String             @db.Uuid
+  billingPeriod BillingPeriod
+  status      SubscriptionStatus @default(PENDING)
+  startsAt    DateTime
+  endsAt      DateTime
+  // ========== Historisation des changements de forfait : une ligne par période d'effet ==========
+  priceSnapshot Decimal          @db.Decimal(18, 2)
+  currency    String             @default("XOF")
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  company  Company @relation(fields: [companyId], references: [id])
+  plan     Plan    @relation(fields: [planId], references: [id])
+  invoices SubscriptionInvoice[]
+
+  @@index([companyId, status])
+  @@index([endsAt])
+  @@map("subscriptions")
+}
+
+model SubscriptionInvoice {
+  id             String        @id @default(uuid()) @db.Uuid
+  companyId      String        @db.Uuid
+  subscriptionId String        @db.Uuid
+  number         String        @unique
+  amount         Decimal       @db.Decimal(18, 2)
+  currency       String        @default("XOF")
+  status         InvoiceStatus @default(DRAFT)
+  issuedAt       DateTime?
+  dueAt          DateTime?
+  createdAt      DateTime      @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id])
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  payments     SubscriptionPayment[]
+
+  @@index([companyId, status])
+  @@map("subscription_invoices")
+}
+
+model SubscriptionPayment {
+  id        String   @id @default(uuid()) @db.Uuid
+  invoiceId String   @db.Uuid
+  amount    Decimal  @db.Decimal(18, 2)
+  method    PaymentMethod
+  reference String?
+  // ========== Idempotence des webhooks et règlements d'abonnement ==========
+  idempotencyKey String @unique
+  paidAt    DateTime
+  createdAt DateTime @default(now())
+
+  invoice SubscriptionInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@map("subscription_payments")
+}
+
+// ========== IDENTITÉ : UTILISATEURS, SESSIONS, APPARTENANCES, RBAC ==========
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String?
+  firstName    String
+  lastName     String
+  // ========== Super Administrateur : compte plateforme sans appartenance d'entreprise ==========
+  isSuperAdmin Boolean    @default(false)
+  status       UserStatus @default(INVITED)
+  mfaSecretEnc String?
+  failedLogins Int        @default(0)
+  lockedUntil  DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memberships   CompanyMembership[]
+  refreshTokens RefreshToken[]
+  resetTokens   PasswordResetToken[]
+  employees     Employee[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  // ========== Famille de rotation : réutilisation détectée => révocation de toute la famille ==========
+  familyId   String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedById String? @db.Uuid
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Invitation {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId  String    @db.Uuid
+  email      String
+  roleCodes  String[]
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  invitedById String?  @db.Uuid
+  createdAt  DateTime  @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, email])
+  @@map("invitations")
+}
+
+model CompanyMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  companyId String           @db.Uuid
+  userId    String           @db.Uuid
+  status    MembershipStatus @default(INVITED)
+  lastActiveAt DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+  roles   MembershipRole[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, userId])
+  @@map("company_memberships")
+}
+
+model Permission {
+  id          String @id @default(uuid()) @db.Uuid
+  // ========== Format module.action, ex : payroll.approve ==========
+  code        String @unique
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  code      String
+  name      String
+  // ========== Rôle système (ADMIN, HR, PAYROLL_MANAGER, DIRECTOR, ACCOUNTANT, MANAGER, EMPLOYEE) ==========
+  isSystem  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  company     Company @relation(fields: [companyId], references: [id])
+  permissions RolePermission[]
+  members     MembershipRole[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model MembershipRole {
+  companyId    String @db.Uuid
+  membershipId String @db.Uuid
+  roleId       String @db.Uuid
+
+  membership CompanyMembership @relation(fields: [companyId, membershipId], references: [companyId, id])
+  role       Role              @relation(fields: [companyId, roleId], references: [companyId, id])
+
+  @@id([membershipId, roleId])
+  @@map("membership_roles")
+}
+
+// ========== ORGANISATION ==========
+
+model Establishment {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  code      String
+  address   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company @relation(fields: [companyId], references: [id])
+  assignments EmployeeAssignment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@map("establishments")
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  code      String
+  parentId  String?  @db.Uuid
+  managerEmployeeId String? @db.Uuid
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  parent      Department?  @relation("DepartmentTree", fields: [companyId, parentId], references: [companyId, id])
+  children    Department[] @relation("DepartmentTree")
+  assignments EmployeeAssignment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@map("departments")
+}
+
+model Position {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  title       String
+  // ========== Catégorie professionnelle et niveau distincts de la fonction et du type de contrat ==========
+  category    String?
+  level       String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company @relation(fields: [companyId], references: [id])
+  assignments EmployeeAssignment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, title])
+  @@map("positions")
+}
+
+// ========== PERSONNEL ==========
+
+model Employee {
+  id             String         @id @default(uuid()) @db.Uuid
+  companyId      String         @db.Uuid
+  employeeNumber String
+  // ========== Lien optionnel vers le compte de connexion (espace employé) ==========
+  userId         String?        @db.Uuid
+  firstName      String
+  lastName       String
+  birthDate      DateTime?      @db.Date
+  gender         String?
+  email          String?
+  phone          String?
+  address        String?
+  hireDate       DateTime       @db.Date
+  exitDate       DateTime?      @db.Date
+  status         EmployeeStatus @default(ACTIVE)
+  // ========== Données sensibles : contact d'urgence, n° CNSS individuel, compte de paiement masqué ==========
+  emergencyContact Json?
+  cnssNumber     String?
+  paymentAccountMasked String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  company     Company @relation(fields: [companyId], references: [id])
+  user        User?   @relation(fields: [userId], references: [id])
+  assignments EmployeeAssignment[]
+  histories   EmployeeHistory[]
+  contracts   EmploymentContract[]
+  documents   EmployeeDocument[]
+  salaries    SalaryHistory[]
+  components  EmployeeSalaryComponent[]
+  payrolls    Payroll[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, employeeNumber])
+  @@index([companyId, lastName, firstName])
+  @@index([companyId, status])
+  @@index([userId])
+  @@map("employees")
+}
+
+model EmployeeAssignment {
+  id              String    @id @default(uuid()) @db.Uuid
+  companyId       String    @db.Uuid
+  employeeId      String    @db.Uuid
+  establishmentId String    @db.Uuid
+  departmentId    String    @db.Uuid
+  positionId      String    @db.Uuid
+  managerEmployeeId String? @db.Uuid
+  effectiveFrom   DateTime  @db.Date
+  effectiveTo     DateTime? @db.Date
+  createdById     String?   @db.Uuid
+  createdAt       DateTime  @default(now())
+
+  company       Company       @relation(fields: [companyId], references: [id])
+  employee      Employee      @relation(fields: [companyId, employeeId], references: [companyId, id])
+  establishment Establishment @relation(fields: [companyId, establishmentId], references: [companyId, id])
+  department    Department    @relation(fields: [companyId, departmentId], references: [companyId, id])
+  position      Position      @relation(fields: [companyId, positionId], references: [companyId, id])
+
+  @@index([companyId, employeeId, effectiveFrom])
+  @@map("employee_assignments")
+}
+
+model EmployeeHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  employeeId String   @db.Uuid
+  eventType  String
+  // ========== Valeurs avant/après sans secret ni donnée bancaire complète ==========
+  payload    Json     @default("{}")
+  actorId    String?  @db.Uuid
+  occurredAt DateTime @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [companyId, employeeId], references: [companyId, id])
+
+  @@index([companyId, employeeId, occurredAt])
+  @@map("employee_histories")
+}
+
+model EmploymentContract {
+  id           String         @id @default(uuid()) @db.Uuid
+  companyId    String         @db.Uuid
+  employeeId   String         @db.Uuid
+  // ========== Type paramétrable : CDI, CDD, STAGE, PRESTATION ou type défini par l'entreprise ==========
+  contractType String
+  startDate    DateTime       @db.Date
+  endDate      DateTime?      @db.Date
+  trialEndDate DateTime?      @db.Date
+  jobTitle     String?
+  contractualSalary Decimal?  @db.Decimal(18, 2)
+  status       ContractStatus @default(DRAFT)
+  // ========== Renouvellement / avenant : contrat précédent ==========
+  previousContractId String?  @db.Uuid
+  fileId       String?        @db.Uuid
+  createdById  String?        @db.Uuid
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [companyId, employeeId], references: [companyId, id])
+
+  @@unique([companyId, id])
+  @@index([companyId, employeeId, status])
+  @@index([companyId, endDate])
+  @@map("employment_contracts")
+}
+
+model StoredFile {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String?  @db.Uuid
+  // ========== Clé objet : companyId/catégorie/uuid ; jamais le nom d'origine ==========
+  storageKey  String   @unique
+  originalName String
+  mimeType    String
+  sizeBytes   Int
+  sha256      String
+  category    DocumentCategory @default(OTHER)
+  uploadedById String? @db.Uuid
+  createdAt   DateTime @default(now())
+
+  company   Company?   @relation(fields: [companyId], references: [id])
+  documents EmployeeDocument[]
+  payslips  Payslip[]
+
+  @@unique([companyId, id])
+  @@map("stored_files")
+}
+
+model EmployeeDocument {
+  id         String           @id @default(uuid()) @db.Uuid
+  companyId  String           @db.Uuid
+  employeeId String           @db.Uuid
+  fileId     String           @db.Uuid
+  category   DocumentCategory
+  title      String
+  // ========== Publié = visible par l'employé concerné ==========
+  isPublished Boolean         @default(false)
+  isSensitive Boolean         @default(false)
+  expiresAt  DateTime?
+  archivedAt DateTime?
+  createdAt  DateTime         @default(now())
+
+  company  Company    @relation(fields: [companyId], references: [id])
+  employee Employee   @relation(fields: [companyId, employeeId], references: [companyId, id])
+  file     StoredFile @relation(fields: [companyId, fileId], references: [companyId, id])
+
+  @@index([companyId, employeeId])
+  @@map("employee_documents")
+}
+
+// ========== RÉMUNÉRATION ==========
+
+model SalaryHistory {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @db.Uuid
+  employeeId    String    @db.Uuid
+  baseSalary    Decimal   @db.Decimal(18, 2)
+  currency      String    @default("XOF")
+  effectiveFrom DateTime  @db.Date
+  effectiveTo   DateTime? @db.Date
+  reason        String?
+  createdById   String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [companyId, employeeId], references: [companyId, id])
+
+  @@index([companyId, employeeId, effectiveFrom])
+  @@map("salary_histories")
+}
+
+model SalaryComponent {
+  id        String              @id @default(uuid()) @db.Uuid
+  companyId String              @db.Uuid
+  code      String
+  label     String
+  type      SalaryComponentType
+  nature    ComponentNature     @default(FIXED)
+  // ========== Intégration au brut / à l'assiette selon règles validées ==========
+  inGross       Boolean         @default(true)
+  taxable       Boolean         @default(true)
+  roundingMethod String         @default("HALF_UP")
+  isActive  Boolean             @default(true)
+  createdAt DateTime            @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id])
+  employeeComponents EmployeeSalaryComponent[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@map("salary_components")
+}
+
+model EmployeeSalaryComponent {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @db.Uuid
+  employeeId    String    @db.Uuid
+  componentId   String    @db.Uuid
+  amount        Decimal   @db.Decimal(18, 2)
+  effectiveFrom DateTime  @db.Date
+  effectiveTo   DateTime? @db.Date
+  createdById   String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+
+  company   Company         @relation(fields: [companyId], references: [id])
+  employee  Employee        @relation(fields: [companyId, employeeId], references: [companyId, id])
+  component SalaryComponent @relation(fields: [companyId, componentId], references: [companyId, id])
+
+  @@index([companyId, employeeId, effectiveFrom])
+  @@map("employee_salary_components")
+}
+
+// ========== PAIE ==========
+
+model PayrollRuleVersion {
+  id          String    @id @default(uuid()) @db.Uuid
+  // ========== Code du jeu de règles (ex : DEMO-FICTIF), pays, version, dates d'effet ==========
+  code        String
+  country     String    @default("BF")
+  version     Int
+  effectiveFrom DateTime @db.Date
+  effectiveTo DateTime? @db.Date
+  // ========== Règles de démonstration FICTIVES : non utilisables pour une approbation en production ==========
+  isDemo      Boolean   @default(true)
+  // ========== Validation métier par un professionnel de la paie ==========
+  validatedBy String?
+  validatedAt DateTime?
+  // ========== Paramètres : assiettes, taux, plafonds, seuils, exonérations, arrondis ==========
+  parameters  Json
+  createdAt   DateTime  @default(now())
+
+  periods PayrollPeriod[]
+
+  @@unique([code, version])
+  @@map("payroll_rule_versions")
+}
+
+model PayrollPeriod {
+  id            String              @id @default(uuid()) @db.Uuid
+  companyId     String              @db.Uuid
+  year          Int
+  month         Int
+  status        PayrollPeriodStatus @default(DRAFT)
+  ruleVersionId String              @db.Uuid
+  preparedById  String?             @db.Uuid
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  closedAt      DateTime?
+  // ========== Verrou optimiste pour accès concurrents ==========
+  revision      Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  company     Company            @relation(fields: [companyId], references: [id])
+  ruleVersion PayrollRuleVersion @relation(fields: [ruleVersionId], references: [id])
+  payrolls    Payroll[]
+  approvals   PayrollApproval[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, year, month])
+  @@index([companyId, status])
+  @@map("payroll_periods")
+}
+
+model Payroll {
+  id          String        @id @default(uuid()) @db.Uuid
+  companyId   String        @db.Uuid
+  periodId    String        @db.Uuid
+  employeeId  String        @db.Uuid
+  status      PayrollStatus @default(DRAFT)
+  grossAmount Decimal       @db.Decimal(18, 2) @default(0)
+  deductions  Decimal       @db.Decimal(18, 2) @default(0)
+  netAmount   Decimal       @db.Decimal(18, 2) @default(0)
+  employerCost Decimal      @db.Decimal(18, 2) @default(0)
+  // ========== Montant déjà payé : dénormalisé, recalculé depuis les allocations confirmées ==========
+  paidAmount  Decimal       @db.Decimal(18, 2) @default(0)
+  calculationVersion Int    @default(1)
+  // ========== Snapshot figé des entrées du calcul ==========
+  inputSnapshot Json?
+  anomalies   Json          @default("[]")
+  calculatedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  company  Company       @relation(fields: [companyId], references: [id])
+  period   PayrollPeriod @relation(fields: [companyId, periodId], references: [companyId, id])
+  employee Employee      @relation(fields: [companyId, employeeId], references: [companyId, id])
+  items    PayrollItem[]
+  payslips Payslip[]
+  adjustments PayrollAdjustment[]
+  allocations PaymentAllocation[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, periodId, employeeId])
+  @@index([companyId, status])
+  @@map("payrolls")
+}
+
+model PayrollItem {
+  id             String              @id @default(uuid()) @db.Uuid
+  companyId      String              @db.Uuid
+  payrollId      String              @db.Uuid
+  componentCode  String
+  labelSnapshot  String
+  type           SalaryComponentType
+  baseAmount     Decimal             @db.Decimal(18, 2)
+  rateSnapshot   Decimal?            @db.Decimal(12, 6)
+  amount         Decimal             @db.Decimal(18, 2)
+  // ========== Explication de la ligne : règle, plafond, arrondi appliqués ==========
+  explanation    Json?
+  sortOrder      Int                 @default(0)
+
+  payroll Payroll @relation(fields: [companyId, payrollId], references: [companyId, id])
+
+  @@index([companyId, payrollId])
+  @@map("payroll_items")
+}
+
+model PayrollApproval {
+  id         String           @id @default(uuid()) @db.Uuid
+  companyId  String           @db.Uuid
+  periodId   String           @db.Uuid
+  approverId String           @db.Uuid
+  decision   ApprovalDecision @default(PENDING)
+  comment    String?
+  // ========== Exception explicite à la séparation des tâches, toujours tracée ==========
+  isSelfApprovalException Boolean @default(false)
+  decidedAt  DateTime?
+  createdAt  DateTime         @default(now())
+
+  company Company       @relation(fields: [companyId], references: [id])
+  period  PayrollPeriod @relation(fields: [companyId, periodId], references: [companyId, id])
+
+  @@index([companyId, periodId])
+  @@map("payroll_approvals")
+}
+
+model PayrollAdjustment {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  payrollId  String   @db.Uuid
+  reason     String
+  amount     Decimal  @db.Decimal(18, 2)
+  createdById String  @db.Uuid
+  createdAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  payroll Payroll @relation(fields: [companyId, payrollId], references: [companyId, id])
+
+  @@map("payroll_adjustments")
+}
+
+model Payslip {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  payrollId   String   @db.Uuid
+  number      String   @unique
+  version     Int      @default(1)
+  fileId      String   @db.Uuid
+  // ========== Snapshot immuable de la paie approuvée au moment de la génération ==========
+  snapshot    Json
+  generatedAt DateTime @default(now())
+  publishedAt DateTime?
+  supersededAt DateTime?
+
+  company Company    @relation(fields: [companyId], references: [id])
+  payroll Payroll    @relation(fields: [companyId, payrollId], references: [companyId, id])
+  file    StoredFile @relation(fields: [companyId, fileId], references: [companyId, id])
+
+  @@unique([companyId, payrollId, version])
+  @@map("payslips")
+}
+
+// ========== PAIEMENTS ==========
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  companyId   String        @db.Uuid
+  amount      Decimal       @db.Decimal(18, 2)
+  method      PaymentMethod
+  reference   String?
+  status      PaymentStatus @default(PENDING)
+  paidAt      DateTime
+  // ========== Clé d'idempotence : unique par entreprise ==========
+  idempotencyKey String
+  recordedById String       @db.Uuid
+  proofFileId String?       @db.Uuid
+  // ========== Annulation : le paiement initial est conservé, une trace de contre-passation est créée ==========
+  reversedPaymentId String? @db.Uuid
+  note        String?
+  createdAt   DateTime      @default(now())
+
+  company     Company @relation(fields: [companyId], references: [id])
+  allocations PaymentAllocation[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, status])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
+  paymentId String  @db.Uuid
+  payrollId String  @db.Uuid
+  amount    Decimal @db.Decimal(18, 2)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  payment Payment @relation(fields: [companyId, paymentId], references: [companyId, id])
+  payroll Payroll @relation(fields: [companyId, payrollId], references: [companyId, id])
+
+  @@unique([paymentId, payrollId])
+  @@index([companyId, payrollId])
+  @@map("payment_allocations")
+}
+
+// ========== TRANSVERSE ==========
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  companyId String           @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String
+  body      String?
+  // ========== Clé de déduplication : un rejeu de job ne crée pas de doublon ==========
+  dedupKey  String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, dedupKey])
+  @@index([companyId, userId, readAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  actorId      String?     @db.Uuid
+  companyId    String?     @db.Uuid
+  action       String
+  resourceType String
+  resourceId   String?
+  result       AuditResult @default(SUCCESS)
+  ip           String?
+  // ========== Métadonnées minimales : jamais de mot de passe, token ou donnée bancaire complète ==========
+  metadata     Json        @default("{}")
+  createdAt    DateTime    @default(now())
+
+  company Company? @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
+  @@index([resourceType, resourceId])
+  @@index([actorId])
+  @@map("audit_logs")
+}
