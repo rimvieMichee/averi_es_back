@@ -1,6 +1,8 @@
 import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../common/auth-context.js';
 import { AuthenticatedOnly, Ctx, PlatformOnly } from '../common/decorators/index.js';
+import { ContractsService } from '../contracts/contracts.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { CompaniesService } from './companies.service.js';
 import { DashboardService } from './dashboard.service.js';
 import {
@@ -19,6 +21,8 @@ export class PlatformController {
     private readonly plans: PlansService,
     private readonly subs: SubscriptionsService,
     private readonly dashboard: DashboardService,
+    private readonly contracts: ContractsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   @Get('dashboard') overview() { return this.dashboard.overview(); }
@@ -41,7 +45,14 @@ export class PlatformController {
   @Patch('plans/:id') updatePlan(@Ctx() ctx: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto) { return this.plans.update(ctx, id, dto); }
 
   @Get('subscriptions') listSubs(@Query() q: SubscriptionListQuery) { return this.subs.list(q); }
-  @HttpCode(200) @Post('subscriptions/sweep') sweep() { return this.subs.sweep(); }
+  // ========== Tâches périodiques (planification automatique en phase 9) : abonnements, contrats échus, alertes ==========
+  @HttpCode(200) @Post('subscriptions/sweep')
+  async sweep() {
+    const subscriptions = await this.subs.sweep();
+    const contractsExpired = await this.contracts.expireDue();
+    const alertsCreated = await this.notifications.generateContractAlerts();
+    return { ...subscriptions, contractsExpired, alertsCreated };
+  }
 
   @Get('invoices') listInvoices(@Query() q: InvoiceListQuery) { return this.subs.listInvoices(q); }
 

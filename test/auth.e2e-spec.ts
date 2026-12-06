@@ -230,8 +230,10 @@ describe('isolation multi-tenant', () => {
 
 describe('permissions', () => {
   it('refuse un rôle sans la permission requise', async () => {
+    // ========== Le gestionnaire de paie a une lecture limitée : accès autorisé mais sans données personnelles ==========
     const pay = await login(emails.payA);
-    await pay.agent.get('/api/v1/employees').expect(403);
+    const limited = await pay.agent.get('/api/v1/employees').expect(200);
+    expect(limited.body.items[0]).not.toHaveProperty('email');
     const emp = await login(emails.empA);
     await emp.agent.get('/api/v1/employees').expect(403);
   });

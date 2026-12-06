@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthedRequest } from '../auth-context.js';
-import { AUTHENTICATED_ONLY, IS_PUBLIC, PERMISSIONS_KEY, PLATFORM_ONLY } from '../decorators/index.js';
+import { ANY_PERMISSIONS_KEY, AUTHENTICATED_ONLY, IS_PUBLIC, PERMISSIONS_KEY, PLATFORM_ONLY } from '../decorators/index.js';
 
 // ========== Refus par défaut : toute route doit déclarer explicitement sa politique d'accès ==========
 @Injectable()
@@ -22,6 +22,12 @@ export class PermissionsGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY, targets)) return true;
 
     const required = this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, targets);
+    const anyOf = this.reflector.getAllAndOverride<string[]>(ANY_PERMISSIONS_KEY, targets);
+    if (!required && anyOf) {
+      if (!auth.companyId) throw new ForbiddenException({ code: 'TENANT_REQUIRED', message: 'Sélectionnez une entreprise' });
+      if (!anyOf.some((p) => auth.permissions.includes(p))) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Permission insuffisante' });
+      return true;
+    }
     if (!required) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Accès refusé' });
     if (!auth.companyId) throw new ForbiddenException({ code: 'TENANT_REQUIRED', message: 'Sélectionnez une entreprise' });
     if (!required.every((p) => auth.permissions.includes(p))) {

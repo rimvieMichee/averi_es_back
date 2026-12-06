@@ -9,7 +9,12 @@ import { AuthGuard } from './common/guards/auth.guard.js';
 import { PermissionsGuard } from './common/guards/permissions.guard.js';
 import { validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
-import { EmployeesController } from './employees/employees.controller.js';
+import { CompanyController } from './company/company.controller.js';
+import { ContractsModule } from './contracts/contracts.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
+import { EmployeesModule } from './employees/employees.module.js';
+import { OrganizationModule } from './organization/organization.module.js';
+import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 
@@ -23,8 +28,13 @@ import { PlatformModule } from './platform/platform.module.js';
     NotificationsModule,
     AuthModule,
     PlatformModule,
+    OrganizationModule,
+    ContractsModule,
+    EmployeesModule,
+    DocumentsModule,
+    UsersModule,
   ],
-  controllers: [AppController, EmployeesController],
+  controllers: [AppController, CompanyController],
   providers: [
     // ========== Ordre d'exécution : limitation, authentification (+CSRF, contexte), permissions ==========
     { provide: APP_GUARD, useClass: ThrottlerGuard },

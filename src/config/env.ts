@@ -8,6 +8,12 @@ export interface AppEnv {
   REFRESH_TTL_DAYS: number;
   COOKIE_SECURE: boolean;
   WEB_ORIGIN: string;
+  STORAGE_DRIVER: 'local' | 's3';
+  STORAGE_LOCAL_DIR: string;
+  S3_ENDPOINT: string;
+  S3_ACCESS_KEY: string;
+  S3_SECRET_KEY: string;
+  S3_BUCKET: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): AppEnv {
@@ -26,5 +32,11 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     REFRESH_TTL_DAYS: Number(get('REFRESH_TTL_DAYS') ?? 7),
     COOKIE_SECURE: (get('COOKIE_SECURE') ?? String(nodeEnv === 'production')) === 'true',
     WEB_ORIGIN: get('WEB_ORIGIN') ?? 'http://localhost:4200',
+    STORAGE_DRIVER: get('STORAGE_DRIVER') === 's3' ? 's3' : 'local',
+    STORAGE_LOCAL_DIR: get('STORAGE_LOCAL_DIR') ?? './storage-data',
+    S3_ENDPOINT: get('S3_ENDPOINT') ?? 'http://localhost:9000',
+    S3_ACCESS_KEY: get('S3_ACCESS_KEY') ?? '',
+    S3_SECRET_KEY: get('S3_SECRET_KEY') ?? '',
+    S3_BUCKET: get('S3_BUCKET') ?? 'averi-private',
   };
 }

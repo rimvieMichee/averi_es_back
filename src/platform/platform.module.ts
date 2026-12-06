@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { ContractsModule } from '../contracts/contracts.module.js';
 import { CompaniesService } from './companies.service.js';
 import { DashboardService } from './dashboard.service.js';
 import { PlansService } from './plans.service.js';
@@ -6,6 +7,7 @@ import { CurrentSubscriptionController, PlatformController } from './platform.co
 import { SubscriptionsService } from './subscriptions.service.js';
 
 @Module({
+  imports: [ContractsModule],
   controllers: [PlatformController, CurrentSubscriptionController],
   providers: [CompaniesService, PlansService, SubscriptionsService, DashboardService],
   exports: [SubscriptionsService],

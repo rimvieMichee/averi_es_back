@@ -1,38 +1,43 @@
-import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../common/auth-context.js';
-import { Ctx, RequirePermissions } from '../common/decorators/index.js';
-import { PageQuery, paged } from '../common/pagination/page.js';
-import { PERMISSIONS } from '../common/permissions.js';
-import { PrismaService } from '../database/prisma.service.js';
+import { Ctx, RequireAnyPermission, RequirePermissions } from '../common/decorators/index.js';
+import { PERMISSIONS as P } from '../common/permissions.js';
+import { ChangeStatusDto, CreateEmployeeDto, EmployeeListQuery, NewAssignmentDto, UpdateEmployeeDto } from './dto/employee.dto.js';
+import { EmployeesService } from './employees.service.js';
 
-// ========== Lecture minimale des employés : sert de référence d'isolation tenant (CRUD complet en phase 5) ==========
-const SAFE_SELECT = { id: true, employeeNumber: true, firstName: true, lastName: true, status: true, hireDate: true } as const;
+const READ = [P.EMPLOYEES_READ, P.EMPLOYEES_READ_LIMITED] as const;
 
 @Controller('employees')
 export class EmployeesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly employees: EmployeesService) {}
 
-  @RequirePermissions(PERMISSIONS.EMPLOYEES_READ)
-  @Get()
-  async list(@Ctx() ctx: AuthContext, @Query() q: PageQuery) {
-    // ========== companyId vient TOUJOURS du contexte serveur ==========
-    const where = {
-      companyId: ctx.companyId!,
-      ...(q.search ? { OR: [{ lastName: { contains: q.search, mode: 'insensitive' as const } }, { firstName: { contains: q.search, mode: 'insensitive' as const } }, { employeeNumber: { contains: q.search } }] } : {}),
-    };
-    const [items, total] = await Promise.all([
-      this.prisma.employee.findMany({ where, select: SAFE_SELECT, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
-      this.prisma.employee.count({ where }),
-    ]);
-    return paged(items, total, q, { search: q.search });
-  }
+  @RequireAnyPermission(...READ) @Get()
+  list(@Ctx() c: AuthContext, @Query() q: EmployeeListQuery) { return this.employees.list(c, q); }
 
-  @RequirePermissions(PERMISSIONS.EMPLOYEES_READ)
-  @Get(':id')
-  async get(@Ctx() ctx: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    // ========== Ressource d'une autre entreprise : 404, jamais 403 ==========
-    const employee = await this.prisma.employee.findFirst({ where: { id, companyId: ctx.companyId! }, select: SAFE_SELECT });
-    if (!employee) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Ressource introuvable' });
-    return employee;
-  }
+  @RequirePermissions(P.EMPLOYEES_CREATE) @Post()
+  create(@Ctx() c: AuthContext, @Body() d: CreateEmployeeDto) { return this.employees.create(c, d); }
+
+  @RequireAnyPermission(...READ) @Get(':id')
+  get(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.get(c, id); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @Patch(':id')
+  update(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: UpdateEmployeeDto) { return this.employees.update(c, id, d); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/status')
+  status(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: ChangeStatusDto) { return this.employees.changeStatus(c, id, d); }
+
+  @RequirePermissions(P.EMPLOYEES_READ) @Get(':id/history')
+  history(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.history(c, id); }
+
+  @RequirePermissions(P.EMPLOYEES_READ) @Get(':id/assignments')
+  assignments(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.assignments(c, id); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @Post(':id/assignments')
+  assign(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: NewAssignmentDto) { return this.employees.assign(c, id, d); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/invite')
+  invite(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.invite(c, id); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/deactivate-access')
+  deactivate(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.deactivateAccess(c, id); }
 }

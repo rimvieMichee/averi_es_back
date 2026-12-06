@@ -12,3 +12,4 @@ coverage
 /src/generated/prisma
 .windsurf
 skills-lock.json
+storage-data

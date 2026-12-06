@@ -189,6 +189,8 @@ export class AuthService {
         update: { status: 'ACTIVE' },
         create: { companyId: inv.companyId, userId: user.id, status: 'ACTIVE' },
       });
+      // ========== Invitation d'un employé : le compte est lié à sa fiche (une seule fois) ==========
+      if (inv.employeeId) await tx.employee.updateMany({ where: { id: inv.employeeId, companyId: inv.companyId, userId: null }, data: { userId: user.id } });
       for (const r of roles) {
         await tx.membershipRole.upsert({
           where: { membershipId_roleId: { membershipId: membership.id, roleId: r.id } },

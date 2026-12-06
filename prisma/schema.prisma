@@ -363,6 +363,8 @@ model Invitation {
   email      String
   firstName  String?
   lastName   String?
+  // ========== Invitation d'un employé : lie le compte créé à la fiche employé ==========
+  employeeId String?   @db.Uuid
   roleCodes  String[]
   tokenHash  String    @unique
   expiresAt  DateTime
