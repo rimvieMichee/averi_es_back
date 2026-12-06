@@ -113,7 +113,9 @@ export class PayrollService {
     if (claimed.count === 0) throw new ConflictException({ code: 'CONCURRENT_UPDATE', message: 'La période a été modifiée simultanément, réessayez' });
     try {
       const rule = await this.prisma.payrollRuleVersion.findUniqueOrThrow({ where: { id: p.ruleVersionId } });
-      const rules = validateRuleParameters(rule.parameters);
+      // ========== Règles invalides : erreur métier explicite (409), jamais une 500 ==========
+      let rules: ReturnType<typeof validateRuleParameters>;
+      try { rules = validateRuleParameters(rule.parameters); } catch (e) { throw new ConflictException({ code: 'INVALID_RULES', message: (e as Error).message }); }
       const population = (await this.population(ctx, periodId)).filter((e) => !employeeIds || employeeIds.includes(e.id));
       if (employeeIds && population.length !== new Set(employeeIds).size) throw notFound();
       const ids = population.map((e) => e.id);

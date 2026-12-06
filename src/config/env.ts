@@ -9,6 +9,7 @@ export interface AppEnv {
   COOKIE_SECURE: boolean;
   WEB_ORIGIN: string;
   ALLOW_DEMO_PAYROLL_RULES: boolean;
+  ENABLE_SCHEDULER: boolean;
   STORAGE_DRIVER: 'local' | 's3';
   STORAGE_LOCAL_DIR: string;
   S3_ENDPOINT: string;
@@ -34,6 +35,7 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     COOKIE_SECURE: (get('COOKIE_SECURE') ?? String(nodeEnv === 'production')) === 'true',
     WEB_ORIGIN: get('WEB_ORIGIN') ?? 'http://localhost:4200',
     // ========== Les règles de démonstration ne peuvent PAS être approuvées en production sauf dérogation explicite ==========
+    ENABLE_SCHEDULER: (get('ENABLE_SCHEDULER') ?? 'false') === 'true',
     ALLOW_DEMO_PAYROLL_RULES: (get('ALLOW_DEMO_PAYROLL_RULES') ?? String(nodeEnv !== 'production')) === 'true',
     STORAGE_DRIVER: get('STORAGE_DRIVER') === 's3' ? 's3' : 'local',
     STORAGE_LOCAL_DIR: get('STORAGE_LOCAL_DIR') ?? './storage-data',

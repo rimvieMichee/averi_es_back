@@ -4,12 +4,13 @@ import { CompaniesService } from './companies.service.js';
 import { DashboardService } from './dashboard.service.js';
 import { PlansService } from './plans.service.js';
 import { CurrentSubscriptionController, PlatformController } from './platform.controller.js';
+import { SchedulerService } from './scheduler.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 
 @Module({
   imports: [ContractsModule],
   controllers: [PlatformController, CurrentSubscriptionController],
-  providers: [CompaniesService, PlansService, SubscriptionsService, DashboardService],
+  providers: [CompaniesService, PlansService, SubscriptionsService, DashboardService, SchedulerService],
   exports: [SubscriptionsService],
 })
 export class PlatformModule implements OnModuleInit {

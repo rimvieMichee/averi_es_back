@@ -1,0 +1,29 @@
+# ========== Intégration continue : build, lint, tests unitaires, intégration et e2e sur PostgreSQL ==========
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: averi, POSTGRES_PASSWORD: averi, POSTGRES_DB: averi }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U averi" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://averi:averi@localhost:5432/averi
+      JWT_ACCESS_SECRET: ci-secret-ci-secret-ci-secret-ci-secret-1234
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+      - run: npm test
+      - run: npx prisma migrate deploy
+      - run: npm run test:int
+      - run: npm run test:e2e
+      - run: npm audit --omit=dev --audit-level=critical
