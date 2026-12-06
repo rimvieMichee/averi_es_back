@@ -25,3 +25,10 @@ Connexions réussies/échouées/verrouillées, rejeu de refresh token, changemen
 
 ## Tests
 `npm run test:e2e` : 24 scénarios (accès croisé, permissions, CSRF, rotation/rejeu, verrouillage, suspension, révocation, reset).
+
+## Phase 7
+
+- Paiements : clé d'idempotence unique par entreprise, verrous `FOR UPDATE` sur les paies, solde recalculé serveur depuis les allocations confirmées, annulation par contre-passation tracée.
+- Bulletins : PDF généré uniquement depuis le snapshot figé ; URL signée 60 s, téléchargement audité ; l'employé n'accède qu'à ses bulletins publiés.
+- Espace employé : l'employé est déduit du jeton, jamais d'un paramètre.
+- Exports CSV : préfixe `'` pour les cellules commençant par `= + - @`.

@@ -11,10 +11,18 @@ import { validateRuleParameters } from '../payroll-engine/engine.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CalculateDto, CreatePeriodDto, PeriodListQuery, ResultsQuery, SetVariablesDto } from './dto/payroll.dto.js';
 import { PayrollService } from './payroll.service.js';
+import { WorkflowService } from './workflow.service.js';
+
+class DecisionDto {
+  @IsOptional() @IsString() @MaxLength(500) comment?: string;
+  // ========== Exception explicite (petite entreprise) : motif obligatoire, tracée ==========
+  @IsOptional() @IsString() @MaxLength(500) exceptionReason?: string;
+}
+class RejectDto { @IsString() @MaxLength(500) comment!: string }
 
 @Controller('payroll')
 export class PayrollController {
-  constructor(private readonly payroll: PayrollService) {}
+  constructor(private readonly payroll: PayrollService, private readonly workflow: WorkflowService) {}
 
   @RequirePermissions(P.PAYROLL_READ) @Get('rules') rules() { return this.payroll.rules(); }
 
@@ -32,11 +40,24 @@ export class PayrollController {
   @RequirePermissions(P.PAYROLL_CALCULATE) @HttpCode(200) @Post('periods/:id/calculate')
   calculate(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: CalculateDto) { return this.payroll.calculate(c, id, d.employeeIds); }
 
+  // ========== Commandes métier explicites (jamais de changement de statut générique) ==========
+  @RequirePermissions(P.PAYROLL_SUBMIT) @HttpCode(200) @Post('periods/:id/submit')
+  submit(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.workflow.submit(c, id); }
+  @RequirePermissions(P.PAYROLL_APPROVE) @HttpCode(200) @Post('periods/:id/approve')
+  approve(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: DecisionDto) { return this.workflow.approve(c, id, d); }
+  @RequirePermissions(P.PAYROLL_APPROVE) @HttpCode(200) @Post('periods/:id/reject')
+  reject(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: RejectDto) { return this.workflow.reject(c, id, d.comment); }
+  @RequirePermissions(P.PAYROLL_CLOSE) @HttpCode(200) @Post('periods/:id/close')
+  close(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.workflow.close(c, id); }
+  @RequirePermissions(P.PAYROLL_CALCULATE) @HttpCode(200) @Post('periods/:id/cancel')
+  cancel(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: RejectDto) { return this.workflow.cancel(c, id, d.comment); }
+
   @RequirePermissions(P.PAYROLL_READ) @Get('periods/:id/results')
   results(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query() q: ResultsQuery) { return this.payroll.results(c, id, q); }
   @RequirePermissions(P.PAYROLL_READ) @Get('periods/:id/results/:payrollId')
   detail(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Param('payrollId', ParseUUIDPipe) pid: string) { return this.payroll.detail(c, id, pid); }
 }
+
 
 class CreateRuleDto {
   @IsString() @MinLength(2) @MaxLength(50) code!: string;

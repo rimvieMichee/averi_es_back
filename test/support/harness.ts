@@ -75,7 +75,7 @@ export class Client {
     return new Client(agent, cookie(res, 'averi_csrf'));
   }
   get(path: string) { return this.agent.get(`/api/v1${path}`); }
-  post(path: string, body: object = {}) { return this.agent.post(`/api/v1${path}`).set('X-CSRF-Token', this.csrf).send(body); }
+  post(path: string, body: object = {}, headers: Record<string, string> = {}) { return this.agent.post(`/api/v1${path}`).set('X-CSRF-Token', this.csrf).set(headers).send(body); }
   put(path: string, body: object = {}) { return this.agent.put(`/api/v1${path}`).set('X-CSRF-Token', this.csrf).send(body); }
   patch(path: string, body: object = {}) { return this.agent.patch(`/api/v1${path}`).set('X-CSRF-Token', this.csrf).send(body); }
   upload(path: string, file: Buffer, filename: string, fields: Record<string, string> = {}) {

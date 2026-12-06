@@ -15,6 +15,10 @@ import { DocumentsModule } from './documents/documents.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
 import { CompensationModule } from './compensation/compensation.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
+import { PayslipsModule } from './payslips/payslips.module.js';
+import { MeModule } from './me/me.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { PayrollModule } from './payroll/payroll.module.js';
 import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -36,7 +40,7 @@ import { PlatformModule } from './platform/platform.module.js';
     DocumentsModule,
     UsersModule,
     CompensationModule,
-    PayrollModule,
+    PayrollModule, PaymentsModule, PayslipsModule, MeModule, ReportsModule,
   ],
   controllers: [AppController, CompanyController],
   providers: [

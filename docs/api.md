@@ -33,3 +33,13 @@ GET /subscriptions/current · GET /employees · GET /employees/:id (lecture mini
 - Utilisateurs : GET /users · POST /users/invite · PUT /users/:membershipId/roles · POST /users/:membershipId/deactivate|reactivate|revoke-sessions · GET /roles · GET /permissions · PUT /roles/:id/permissions. Garde-fous : dernier administrateur protégé, séparation des tâches (payroll.approve incompatible avec calculate, submit et payments.create dans un même rôle).
 - Entreprise : GET|PATCH /company/settings · PATCH /company/profile · GET /audit (filtres acteur, action, ressource, dates).
 - Notifications : GET /notifications · POST /notifications/:id/read. Alertes de contrats générées par `POST /platform/subscriptions/sweep` (idempotentes via clé de déduplication).
+
+## Phase 7 : workflow, paiements, bulletins, espace employé
+
+- `POST /payroll/periods/:id/{submit,approve,reject,close,cancel}` : workflow d'approbation (rejet motivé ≥ 5 car., auto-approbation interdite sauf exception motivée).
+- `POST /payments` (en-tête `Idempotency-Key` obligatoire), `POST /payments/:id/reverse`, `GET /payments`, `GET /payroll/periods/:id/dues`, preuve : `POST /payments/:id/proof`, `GET /payments/:id/proof-url`.
+- `POST /payroll/payrolls/:id/payslips` (génération versionnée), `POST /payslips/:id/publish`, `GET /payslips`, `GET /payslips/:id/download-url` (audité).
+- `GET /me`, `/me/home`, `/me/payslips`, `/me/payments`, `/me/documents`, `/me/correction-requests` (champs : phone, email, address, emergencyContact) ; traitement RH : `/correction-requests/:id/{approve,reject}`.
+- `GET /reports/dashboard`, `/reports/payroll-mass`, `/reports/employees.csv`, `/reports/payroll/:periodId.csv` (exports audités, anti-injection de formules).
+
+Limites : bulletin PDF de démonstration (filigrane si règles fictives), mention légale à compléter par l'entreprise.
