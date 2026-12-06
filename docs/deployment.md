@@ -23,3 +23,11 @@
 - Mention légale des bulletins à fournir par l'entreprise ; format de bulletin à faire valider.
 - Politique de clôture de période (tout payé exigé) et lecture seule en cas de suspension : hypothèses à confirmer (annexe B du cahier des charges).
 - Tests de charge et tests navigateur automatisés (Playwright) non réalisés ; vérification visuelle manuelle effectuée sur la connexion, le tableau de bord et le détail de paie.
+
+## Supabase + Cloudinary + Render (mise en place réalisée)
+- **Base** : Supabase, pooler « session » `aws-1-eu-west-1.pooler.supabase.com:5432` (l'hôte direct `db.<ref>.supabase.co` est IPv6 seulement : inutilisable sur Render gratuit). Migrations déjà appliquées (41 tables, 20 triggers). `DATABASE_SSL=true` chiffre la connexion ; le certificat du pooler n'est pas vérifié (à durcir en important le CA Supabase).
+- **Fichiers** : `STORAGE_DRIVER=cloudinary`, ressources brutes en `authenticated` (aucun accès public, vérifié : 404 sans signature). Le navigateur ne voit jamais l'URL Cloudinary : l'API relit le fichier et le sert via un lien Averi signé de 60 s (`PUBLIC_API_URL` + `/api/v1/files/download`). Dossier : `CLOUDINARY_FOLDER` (averi).
+- **Premier compte** : `DATABASE_URL=<url> DATABASE_SSL=true SUPERADMIN_EMAIL=... SUPERADMIN_PASSWORD=<12+ car.> npm run db:bootstrap` (aucune donnée de démonstration). Puis, dans l'interface plateforme : créer un forfait, une version de règles, une entreprise.
+- **Render** : `render.yaml` (variables `sync: false` à saisir dans le tableau de bord). Le démarrage exécute `prisma migrate deploy`.
+- **Cookies** : ils sont `SameSite=Strict` ; le front doit donc être servi sur le MÊME domaine que l'API (réécriture `/api/*` vers Render, par ex. règle `/api/*  https://<api>.onrender.com/api/:splat  200` sur Netlify/Vercel, ou nginx), sinon la connexion ne tiendra pas.
+- Garde-fous : les tests refusent de tourner sur une base non locale ; `REMOTE_DATABASE_URL` n'est jamais lue par l'application.

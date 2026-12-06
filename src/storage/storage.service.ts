@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { v2 as cloudinary } from 'cloudinary';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { AppEnv } from '../config/env.js';
@@ -19,6 +20,7 @@ const SIGNATURES: { mime: string; ext: string[]; magic: number[] }[] = [
 export class StorageService {
   private readonly logger = new Logger('Storage');
   private s3?: S3Client;
+  private cloudinaryReady = false;
 
   constructor(private readonly config: ConfigService<AppEnv, true>) {}
 
@@ -39,7 +41,31 @@ export class StorageService {
     return { mime: sig.mime, safeName };
   }
 
+  // ========== Cloudinary : tout est déposé en « authenticated » (jamais d'URL publique), en ressource brute (PDF, images) ==========
+  private cld() {
+    if (!this.cloudinaryReady) {
+      cloudinary.config({
+        cloud_name: this.config.get('CLOUDINARY_CLOUD_NAME', { infer: true }),
+        api_key: this.config.get('CLOUDINARY_API_KEY', { infer: true }),
+        api_secret: this.config.get('CLOUDINARY_API_SECRET', { infer: true }),
+        secure: true,
+      });
+      this.cloudinaryReady = true;
+    }
+    return cloudinary;
+  }
+  private publicId(key: string) { return `${this.config.get('CLOUDINARY_FOLDER', { infer: true })}/${key}`; }
+
   async put(key: string, body: Buffer, mime: string): Promise<void> {
+    if (this.driver === 'cloudinary') {
+      await new Promise<void>((ok, ko) => {
+        this.cld().uploader.upload_stream(
+          { public_id: this.publicId(key), resource_type: 'raw', type: 'authenticated', overwrite: false, context: `mime=${mime}` },
+          (err) => (err ? ko(err) : ok()),
+        ).end(body);
+      });
+      return;
+    }
     if (this.driver === 's3') {
       await this.client().send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: mime, ServerSideEncryption: undefined }));
       return;
@@ -50,6 +76,13 @@ export class StorageService {
   }
 
   async read(key: string): Promise<Buffer> {
+    if (this.driver === 'cloudinary') {
+      // ========== Lecture côté serveur via URL signée : le navigateur ne voit jamais l'URL Cloudinary ==========
+      const url = this.cld().url(this.publicId(key), { resource_type: 'raw', type: 'authenticated', sign_url: true, secure: true });
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Cloudinary a répondu ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    }
     if (this.driver === 's3') {
       const out = await this.client().send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
       return Buffer.from(await out.Body!.transformToByteArray());
@@ -64,7 +97,7 @@ export class StorageService {
     }
     const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
     const payload = Buffer.from(JSON.stringify({ k: key, n: filename, e: exp })).toString('base64url');
-    return `/api/v1/files/download?t=${payload}.${this.sign(payload)}`;
+    return `${this.config.get('PUBLIC_API_URL', { infer: true })}/api/v1/files/download?t=${payload}.${this.sign(payload)}`;
   }
 
   // ========== Vérification du jeton du driver local (HMAC + expiration) ==========

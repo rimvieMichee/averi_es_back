@@ -10,7 +10,15 @@ export interface AppEnv {
   WEB_ORIGIN: string;
   ALLOW_DEMO_PAYROLL_RULES: boolean;
   ENABLE_SCHEDULER: boolean;
-  STORAGE_DRIVER: 'local' | 's3';
+  STORAGE_DRIVER: 'local' | 's3' | 'cloudinary';
+  CLOUDINARY_CLOUD_NAME: string;
+  CLOUDINARY_API_KEY: string;
+  CLOUDINARY_API_SECRET: string;
+  CLOUDINARY_FOLDER: string;
+  // ========== Préfixe public de l'API (ex. https://averi-api.onrender.com) pour les liens de téléchargement signés ==========
+  PUBLIC_API_URL: string;
+  // ========== TLS vers PostgreSQL (Supabase) : 'true' = chiffré, certificat non vérifié (voir docs/deployment.md) ==========
+  DATABASE_SSL: boolean;
   STORAGE_LOCAL_DIR: string;
   S3_ENDPOINT: string;
   S3_ACCESS_KEY: string;
@@ -25,6 +33,11 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
   const databaseUrl = get('DATABASE_URL');
   if (!databaseUrl) throw new Error('DATABASE_URL est obligatoire');
   if (!secret || secret.length < 32) throw new Error('JWT_ACCESS_SECRET est obligatoire (32 caractères minimum)');
+  const d = get('STORAGE_DRIVER');
+  const driver: AppEnv['STORAGE_DRIVER'] = d === 's3' || d === 'cloudinary' ? d : 'local';
+  if (driver === 'cloudinary' && !(get('CLOUDINARY_CLOUD_NAME') && get('CLOUDINARY_API_KEY') && get('CLOUDINARY_API_SECRET'))) {
+    throw new Error('STORAGE_DRIVER=cloudinary exige CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY et CLOUDINARY_API_SECRET');
+  }
   return {
     NODE_ENV: nodeEnv,
     PORT: Number(get('PORT') ?? 3000),
@@ -37,7 +50,13 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     // ========== Les règles de démonstration ne peuvent PAS être approuvées en production sauf dérogation explicite ==========
     ENABLE_SCHEDULER: (get('ENABLE_SCHEDULER') ?? 'false') === 'true',
     ALLOW_DEMO_PAYROLL_RULES: (get('ALLOW_DEMO_PAYROLL_RULES') ?? String(nodeEnv !== 'production')) === 'true',
-    STORAGE_DRIVER: get('STORAGE_DRIVER') === 's3' ? 's3' : 'local',
+    STORAGE_DRIVER: driver,
+    CLOUDINARY_CLOUD_NAME: get('CLOUDINARY_CLOUD_NAME') ?? '',
+    CLOUDINARY_API_KEY: get('CLOUDINARY_API_KEY') ?? '',
+    CLOUDINARY_API_SECRET: get('CLOUDINARY_API_SECRET') ?? '',
+    CLOUDINARY_FOLDER: get('CLOUDINARY_FOLDER') ?? 'averi',
+    PUBLIC_API_URL: (get('PUBLIC_API_URL') ?? '').replace(/\/$/, ''),
+    DATABASE_SSL: (get('DATABASE_SSL') ?? 'false') === 'true',
     STORAGE_LOCAL_DIR: get('STORAGE_LOCAL_DIR') ?? './storage-data',
     S3_ENDPOINT: get('S3_ENDPOINT') ?? 'http://localhost:9000',
     S3_ACCESS_KEY: get('S3_ACCESS_KEY') ?? '',

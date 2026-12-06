@@ -1,0 +1,27 @@
+# ========== Déploiement Render : API Averi (PostgreSQL Supabase + documents Cloudinary) ==========
+services:
+  - type: web
+    name: averi-api
+    runtime: node
+    region: frankfurt
+    plan: free
+    # npm ci --include=dev : la CLI Nest et Prisma sont nécessaires au build
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && node dist/main
+    healthCheckPath: /api/v1/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: 24 }
+      - { key: DATABASE_URL, sync: false }       # pooler Supabase « session », port 5432
+      - { key: DATABASE_SSL, value: "true" }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: WEB_ORIGIN, sync: false }          # URL du front, ex. https://averi.example.com
+      - { key: PUBLIC_API_URL, sync: false }      # URL de l'API, ex. https://averi-api.onrender.com
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: STORAGE_DRIVER, value: cloudinary }
+      - { key: CLOUDINARY_CLOUD_NAME, sync: false }
+      - { key: CLOUDINARY_API_KEY, sync: false }
+      - { key: CLOUDINARY_API_SECRET, sync: false }
+      - { key: CLOUDINARY_FOLDER, value: averi }
+      - { key: ENABLE_SCHEDULER, value: "true" }
+      - { key: ALLOW_DEMO_PAYROLL_RULES, value: "false" }

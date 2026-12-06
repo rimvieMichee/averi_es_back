@@ -10,6 +10,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 // ========== Configuration commune à main.ts et aux tests e2e ==========
 export function configureApp(app: INestApplication, opts: { swagger?: boolean; webOrigin?: string } = {}) {
   app.setGlobalPrefix('api/v1');
+  // ========== Derrière le proxy Render : IP réelle (limitation de débit, audit) et protocole HTTPS ==========
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(helmet());
   app.use(cookieParser());
   // ========== Identifiant de requête propagé dans les erreurs et logs ==========
@@ -19,7 +21,7 @@ export function configureApp(app: INestApplication, opts: { swagger?: boolean; w
     res.setHeader('X-Request-Id', id);
     next();
   });
-  if (opts.webOrigin) app.enableCors({ origin: opts.webOrigin, credentials: true, allowedHeaders: ['Content-Type', 'X-CSRF-Token'] });
+  if (opts.webOrigin) app.enableCors({ origin: opts.webOrigin, credentials: true, allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   if (opts.swagger) {
