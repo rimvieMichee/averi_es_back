@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
@@ -160,6 +160,45 @@ export class AuthService {
       this.prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
     await this.audit.log({ actorId: row.userId, action: 'auth.password.reset', resourceType: 'User', resourceId: row.userId, ip: client.ip });
+  }
+
+  // ========== Acceptation d'invitation : crée le compte (ou rattache un compte existant) et l'appartenance ==========
+  async acceptInvitation(dto: { token: string; firstName?: string; lastName?: string; password?: string }, client: ClientInfo) {
+    const bad = () => new UnauthorizedException({ code: 'INVITATION_INVALID', message: 'Invitation invalide ou expirée' });
+    const inv = await this.prisma.invitation.findUnique({ where: { tokenHash: this.tokens.hashOpaque(dto.token) }, include: { company: true } });
+    if (!inv || inv.acceptedAt || inv.expiresAt < new Date() || inv.company.status === 'ARCHIVED') throw bad();
+
+    const existing = await this.prisma.user.findUnique({ where: { email: inv.email } });
+    if (existing?.status === 'SUSPENDED') throw new ForbiddenException({ code: 'ACCOUNT_SUSPENDED', message: 'Compte suspendu' });
+    let passwordHash: string | undefined;
+    if (!existing) {
+      if (!dto.password) throw new BadRequestException({ code: 'PASSWORD_REQUIRED', message: 'Un mot de passe est requis' });
+      this.passwords.assertStrong(dto.password);
+      passwordHash = await this.passwords.hash(dto.password);
+    }
+    const roles = await this.prisma.role.findMany({ where: { companyId: inv.companyId, code: { in: inv.roleCodes } } });
+    const userId = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.invitation.updateMany({ where: { id: inv.id, acceptedAt: null }, data: { acceptedAt: new Date() } });
+      if (claimed.count === 0) throw bad();
+      // ========== Un compte existant n'est jamais modifié (mot de passe conservé) : seule l'appartenance est ajoutée ==========
+      const user = existing ?? (await tx.user.create({
+        data: { email: inv.email, passwordHash, status: 'ACTIVE', firstName: dto.firstName ?? inv.firstName ?? '-', lastName: dto.lastName ?? inv.lastName ?? '-' },
+      }));
+      const membership = await tx.companyMembership.upsert({
+        where: { companyId_userId: { companyId: inv.companyId, userId: user.id } },
+        update: { status: 'ACTIVE' },
+        create: { companyId: inv.companyId, userId: user.id, status: 'ACTIVE' },
+      });
+      for (const r of roles) {
+        await tx.membershipRole.upsert({
+          where: { membershipId_roleId: { membershipId: membership.id, roleId: r.id } },
+          update: {}, create: { companyId: inv.companyId, membershipId: membership.id, roleId: r.id },
+        });
+      }
+      return user.id;
+    });
+    await this.audit.log({ actorId: userId, companyId: inv.companyId, action: 'auth.invitation.accept', resourceType: 'Invitation', resourceId: inv.id, ip: client.ip });
+    return { ok: true, existingAccount: !!existing };
   }
 
   private activeMemberships(userId: string) {

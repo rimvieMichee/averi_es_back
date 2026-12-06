@@ -361,6 +361,8 @@ model Invitation {
   id         String    @id @default(uuid()) @db.Uuid
   companyId  String    @db.Uuid
   email      String
+  firstName  String?
+  lastName   String?
   roleCodes  String[]
   tokenHash  String    @unique
   expiresAt  DateTime

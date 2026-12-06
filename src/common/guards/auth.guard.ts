@@ -33,7 +33,7 @@ export class AuthGuard implements CanActivate {
         throw new ForbiddenException({ code: 'CSRF_INVALID', message: 'Jeton CSRF invalide' });
       }
     }
-    req.auth = await this.contexts.build(payload, req.method);
+    req.auth = await this.contexts.build(payload, req.method, req.originalUrl ?? req.url);
     return true;
   }
 }

@@ -11,7 +11,7 @@ import { validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmployeesController } from './employees/employees.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
-import { PlatformController } from './platform/platform.controller.js';
+import { PlatformModule } from './platform/platform.module.js';
 
 @Module({
   imports: [
@@ -22,8 +22,9 @@ import { PlatformController } from './platform/platform.controller.js';
     AuditModule,
     NotificationsModule,
     AuthModule,
+    PlatformModule,
   ],
-  controllers: [AppController, PlatformController, EmployeesController],
+  controllers: [AppController, EmployeesController],
   providers: [
     // ========== Ordre d'exécution : limitation, authentification (+CSRF, contexte), permissions ==========
     { provide: APP_GUARD, useClass: ThrottlerGuard },

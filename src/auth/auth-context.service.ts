@@ -8,7 +8,7 @@ import type { AccessPayload } from './token.service.js';
 export class AuthContextService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async build(payload: AccessPayload, method: string): Promise<AuthContext> {
+  async build(payload: AccessPayload, method: string, path = ''): Promise<AuthContext> {
     const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException({ code: 'TOKEN_INVALID', message: 'Session invalide ou expirée' });
@@ -22,7 +22,7 @@ export class AuthContextService {
 
     const membership = await this.prisma.companyMembership.findUnique({
       where: { companyId_userId: { companyId: payload.cid, userId: user.id } },
-      include: { company: true, roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } },
+      include: { company: { include: { settings: true } }, roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } },
     });
     // ========== Appartenance révoquée ou suspendue : effet immédiat, sans attendre l'expiration du jeton ==========
     if (!membership || membership.status !== 'ACTIVE') {
@@ -35,6 +35,15 @@ export class AuthContextService {
     // ========== Politique : entreprise suspendue = lecture seule, aucune écriture ==========
     if (status === 'SUSPENDED' && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       throw new ForbiddenException({ code: 'COMPANY_SUSPENDED', message: 'Entreprise suspendue : lecture seule' });
+    }
+    // ========== Abonnement : sans abonnement vivant (ou au-delà de la période de grâce), lecture seule ==========
+    const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+    if (isWrite && !path.includes('/auth/')) {
+      const live = await this.prisma.subscription.findFirst({ where: { companyId: membership.companyId, status: { in: ['ACTIVE', 'GRACE'] } }, orderBy: { endsAt: 'desc' } });
+      const graceDays = membership.company.settings?.graceDays ?? 15;
+      if (!live || live.endsAt.getTime() + graceDays * 86_400_000 < Date.now()) {
+        throw new ForbiddenException({ code: 'SUBSCRIPTION_INACTIVE', message: 'Abonnement inactif : lecture seule' });
+      }
     }
     const perms = new Set<string>();
     for (const mr of membership.roles) for (const rp of mr.role.permissions) perms.add(rp.permission.code);

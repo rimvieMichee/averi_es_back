@@ -7,7 +7,7 @@ import { AuthenticatedOnly, Ctx, Public } from '../common/decorators/index.js';
 import type { AppEnv } from '../config/env.js';
 import { AuthService, ClientInfo, Session } from './auth.service.js';
 import { COOKIE_ACCESS, COOKIE_CSRF, COOKIE_REFRESH, HEADER_CSRF } from './constants.js';
-import { ForgotPasswordDto, LoginDto, ResetPasswordDto, SwitchCompanyDto } from './dto/auth.dto.js';
+import { AcceptInvitationDto, ForgotPasswordDto, LoginDto, ResetPasswordDto, SwitchCompanyDto } from './dto/auth.dto.js';
 import { TokenService } from './token.service.js';
 
 @Controller('auth')
@@ -67,6 +67,12 @@ export class AuthController {
   @Post('reset-password')
   async reset(@Body() dto: ResetPasswordDto, @Req() req: AuthedRequest) {
     await this.auth.resetPassword(dto.token, dto.newPassword, this.client(req));
+  }
+
+  @Public() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @HttpCode(200)
+  @Post('accept-invitation')
+  accept(@Body() dto: AcceptInvitationDto, @Req() req: AuthedRequest) {
+    return this.auth.acceptInvitation(dto, this.client(req));
   }
 
   private client(req: AuthedRequest): ClientInfo {
