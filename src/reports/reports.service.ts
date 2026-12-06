@@ -28,8 +28,29 @@ export class ReportsService {
       this.prisma.correctionRequest.count({ where: { companyId, status: 'PENDING' } }),
     ]);
     const mass = lastPeriod ? await this.prisma.payroll.aggregate({ where: { companyId, periodId: lastPeriod.id, status: { not: 'CANCELLED' } }, _sum: { grossAmount: true, netAmount: true, paidAmount: true, employerCost: true }, _count: true }) : null;
+    // ========== Données des graphiques : évolution sur 12 mois, répartition par service, activités, échéances ==========
+    const [staff, assignments, departments, activity, deadlines] = await Promise.all([
+      this.prisma.employee.findMany({ where: { companyId }, select: { hireDate: true, exitDate: true } }),
+      this.prisma.employeeAssignment.groupBy({ by: ['departmentId'], where: { companyId, effectiveTo: null, employee: { status: { not: 'EXITED' } } }, _count: true }),
+      this.prisma.department.findMany({ where: { companyId }, select: { id: true, name: true } }),
+      this.prisma.auditLog.findMany({ where: { companyId }, orderBy: { createdAt: 'desc' }, take: 6, select: { action: true, resourceType: true, result: true, createdAt: true } }),
+      this.prisma.employmentContract.findMany({
+        where: { companyId, status: 'ACTIVE', endDate: { gte: today(), lte: addDaysUTC(today(), 90) } },
+        orderBy: { endDate: 'asc' }, take: 5, include: { employee: { select: { firstName: true, lastName: true } } },
+      }),
+    ]);
+    const now = today();
+    const headcountEvolution = Array.from({ length: 12 }, (_, i) => {
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (11 - i) + 1, 0));
+      return { year: end.getUTCFullYear(), month: end.getUTCMonth() + 1, count: staff.filter((e) => e.hireDate <= end && (!e.exitDate || e.exitDate > end)).length };
+    });
+    const deptName = new Map(departments.map((d) => [d.id, d.name]));
     return {
       headcount: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
+      headcountEvolution,
+      byDepartment: assignments.map((a) => ({ name: deptName.get(a.departmentId) ?? 'Autre', count: a._count })).sort((x, y) => y.count - x.count),
+      recentActivity: activity,
+      upcomingDeadlines: deadlines.map((c) => ({ kind: 'CONTRACT_END', date: c.endDate, label: `Fin de ${c.contractType} · ${c.employee.firstName} ${c.employee.lastName}` })),
       contractsExpiringIn30Days: expiring, pendingApprovals, pendingCorrections,
       lastPeriod: lastPeriod ? { id: lastPeriod.id, year: lastPeriod.year, month: lastPeriod.month, status: lastPeriod.status, payrolls: mass?._count ?? 0, gross: mass?._sum.grossAmount ?? '0', net: mass?._sum.netAmount ?? '0', paid: mass?._sum.paidAmount ?? '0', employerCost: mass?._sum.employerCost ?? '0' } : null,
     };
