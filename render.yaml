@@ -23,5 +23,6 @@ services:
       - { key: CLOUDINARY_API_KEY, sync: false }
       - { key: CLOUDINARY_API_SECRET, sync: false }
       - { key: CLOUDINARY_FOLDER, value: averi }
+      - { key: SWAGGER_ENABLED, value: "true" }   # documentation sur /api/docs ; mettre "false" pour la masquer
       - { key: ENABLE_SCHEDULER, value: "true" }
       - { key: ALLOW_DEMO_PAYROLL_RULES, value: "false" }

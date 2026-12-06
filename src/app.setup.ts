@@ -25,7 +25,25 @@ export function configureApp(app: INestApplication, opts: { swagger?: boolean; w
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   if (opts.swagger) {
-    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Averi API').setVersion('1.0').build());
-    SwaggerModule.setup('api/docs', app, doc);
+    const builder = new DocumentBuilder()
+      .setTitle('Averi API')
+      .setDescription(
+        'API de la plateforme RH et paie Averi (multi-entreprise).\n\n' +
+          '**Authentification** : POST /auth/login pose des cookies httpOnly (averi_at, averi_rt, averi_csrf). ' +
+          'Les requêtes qui modifient des données doivent envoyer l\'en-tête `X-CSRF-Token` (valeur du cookie averi_csrf). ' +
+          'Les paiements exigent aussi `Idempotency-Key`.\n\n' +
+          '**Règles de paie** : les jeux « démonstration » sont FICTIFS et non utilisables en production.',
+      )
+      .setVersion('1.0')
+      .addCookieAuth('averi_at', { type: 'apiKey', in: 'cookie', name: 'averi_at' })
+      .addGlobalParameters({ name: 'X-CSRF-Token', in: 'header', required: false, description: 'Valeur du cookie averi_csrf (requêtes POST/PUT/PATCH/DELETE)' })
+      .build();
+    const doc = SwaggerModule.createDocument(app, builder);
+    // ========== Regroupement par ressource : premier segment du chemin ==========
+    for (const [path, item] of Object.entries(doc.paths)) {
+      const tag = path.replace(/^\/api\/v1\//, '').split('/')[0] || 'racine';
+      for (const op of Object.values(item as Record<string, { tags?: string[] }>)) if (op && typeof op === 'object') op.tags = [tag];
+    }
+    SwaggerModule.setup('api/docs', app, doc, { swaggerOptions: { persistAuthorization: true, tagsSorter: 'alpha' } });
   }
 }

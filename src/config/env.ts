@@ -10,6 +10,8 @@ export interface AppEnv {
   WEB_ORIGIN: string;
   ALLOW_DEMO_PAYROLL_RULES: boolean;
   ENABLE_SCHEDULER: boolean;
+  // ========== Documentation Swagger (/api/docs) : active par défaut hors production ==========
+  SWAGGER_ENABLED: boolean;
   STORAGE_DRIVER: 'local' | 's3' | 'cloudinary';
   CLOUDINARY_CLOUD_NAME: string;
   CLOUDINARY_API_KEY: string;
@@ -48,6 +50,7 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     COOKIE_SECURE: (get('COOKIE_SECURE') ?? String(nodeEnv === 'production')) === 'true',
     WEB_ORIGIN: get('WEB_ORIGIN') ?? 'http://localhost:4200',
     // ========== Les règles de démonstration ne peuvent PAS être approuvées en production sauf dérogation explicite ==========
+    SWAGGER_ENABLED: (get('SWAGGER_ENABLED') ?? String(nodeEnv !== 'production')) === 'true',
     ENABLE_SCHEDULER: (get('ENABLE_SCHEDULER') ?? 'false') === 'true',
     ALLOW_DEMO_PAYROLL_RULES: (get('ALLOW_DEMO_PAYROLL_RULES') ?? String(nodeEnv !== 'production')) === 'true',
     STORAGE_DRIVER: driver,

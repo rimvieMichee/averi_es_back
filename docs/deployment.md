@@ -31,3 +31,5 @@
 - **Render** : `render.yaml` (variables `sync: false` à saisir dans le tableau de bord). Le démarrage exécute `prisma migrate deploy`.
 - **Cookies** : ils sont `SameSite=Strict` ; le front doit donc être servi sur le MÊME domaine que l'API (réécriture `/api/*` vers Render, par ex. règle `/api/*  https://<api>.onrender.com/api/:splat  200` sur Netlify/Vercel, ou nginx), sinon la connexion ne tiendra pas.
 - Garde-fous : les tests refusent de tourner sur une base non locale ; `REMOTE_DATABASE_URL` n'est jamais lue par l'application.
+
+- **Swagger** : `/api/docs` (JSON : `/api/docs-json`), activé par `SWAGGER_ENABLED=true` (par défaut hors production). Sur Render : `https://<api>.onrender.com/api/docs`. Pour tester les routes protégées, connectez-vous via `POST /auth/login` dans Swagger : les cookies sont conservés par le navigateur, puis renseignez `X-CSRF-Token` avec la valeur du cookie `averi_csrf` pour les écritures.
