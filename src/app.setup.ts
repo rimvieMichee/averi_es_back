@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
+import { enrichSwagger } from './docs/swagger.js';
 import type { AuthedRequest } from './common/auth-context.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 
@@ -39,11 +40,7 @@ export function configureApp(app: INestApplication, opts: { swagger?: boolean; w
       .addGlobalParameters({ name: 'X-CSRF-Token', in: 'header', required: false, description: 'Valeur du cookie averi_csrf (requêtes POST/PUT/PATCH/DELETE)' })
       .build();
     const doc = SwaggerModule.createDocument(app, builder);
-    // ========== Regroupement par ressource : premier segment du chemin ==========
-    for (const [path, item] of Object.entries(doc.paths)) {
-      const tag = path.replace(/^\/api\/v1\//, '').split('/')[0] || 'racine';
-      for (const op of Object.values(item as Record<string, { tags?: string[] }>)) if (op && typeof op === 'object') op.tags = [tag];
-    }
-    SwaggerModule.setup('api/docs', app, doc, { swaggerOptions: { persistAuthorization: true, tagsSorter: 'alpha' } });
+    enrichSwagger(app, doc);
+    SwaggerModule.setup('api/docs', app, doc, { swaggerOptions: { persistAuthorization: true, docExpansion: 'none', displayRequestDuration: true, filter: true } });
   }
 }
