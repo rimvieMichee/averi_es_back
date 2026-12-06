@@ -330,6 +330,8 @@ model RefreshToken {
   expiresAt  DateTime
   revokedAt  DateTime?
   replacedById String? @db.Uuid
+  // ========== Entreprise active de la session, reportée à chaque rotation ==========
+  activeCompanyId String? @db.Uuid
   ip         String?
   userAgent  String?
   createdAt  DateTime  @default(now())

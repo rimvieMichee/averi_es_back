@@ -1,12 +1,12 @@
 import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service.js';
+import { Public } from './common/decorators/index.js';
 
-@Controller()
+@Controller('health')
 export class AppController {
-  constructor(private readonly appService: AppService) {}
-
+  // ========== Sonde de santé publique : aucune donnée métier ==========
+  @Public()
   @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  health() {
+    return { status: 'ok' };
   }
 }
