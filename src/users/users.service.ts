@@ -51,7 +51,16 @@ export class UsersService {
     if (existing) throw conflict('ALREADY_MEMBER', 'Cet utilisateur appartient déjà à l\'entreprise');
     if (dto.temporaryPassword) {
       const passwordHash = await this.passwords.hash(dto.temporaryPassword);
-      const user = await this.prisma.$transaction((tx) => createTemporaryAccount(tx, { companyId: ctx.companyId!, email, firstName: dto.firstName, lastName: dto.lastName, passwordHash, roleCodes: dto.roleCodes }));
+      const companyId = ctx.companyId!;
+      const user = await this.prisma.$transaction(async (tx) => {
+        const created = await createTemporaryAccount(tx, { companyId, email, firstName: dto.firstName, lastName: dto.lastName, passwordHash, roleCodes: dto.roleCodes });
+        // ========== Rôle Employé : rattache la fiche de même adresse, seulement s'il n'y en a qu'une et qu'elle est libre ==========
+        if (dto.roleCodes.includes('EMPLOYEE')) {
+          const files = await tx.employee.findMany({ where: { companyId, email: { equals: email, mode: 'insensitive' } }, select: { id: true, userId: true }, take: 2 });
+          if (files.length === 1 && !files[0].userId) await tx.employee.update({ where: { id: files[0].id }, data: { userId: created.id } });
+        }
+        return created;
+      });
       await this.audit.log({ actorId: ctx.userId, companyId: ctx.companyId, action: 'user.create', resourceType: 'User', resourceId: user.id, metadata: { email, roles: dto.roleCodes } });
       return { created: email };
     }

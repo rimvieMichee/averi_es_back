@@ -2,7 +2,7 @@ import { siteEmployee } from '../common/site.js';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
-import { conflict, notFound } from '../common/errors.js';
+import { conflict, notFound, notLinked } from '../common/errors.js';
 import { paged, PageQuery } from '../common/pagination/page.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -19,7 +19,7 @@ export class MeService {
   // ========== L'employé est TOUJOURS déduit du jeton, jamais d'un paramètre client ==========
   private async employee(ctx: AuthContext) {
     const e = await this.prisma.employee.findFirst({ where: { companyId: ctx.companyId!, userId: ctx.userId } });
-    if (!e) throw notFound();
+    if (!e) throw notLinked();
     return e;
   }
 

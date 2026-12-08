@@ -53,6 +53,22 @@ describe('Réunions', () => {
     await b.get(`/meetings/participations/${list.items[0].id}`).expect(404);
   });
 
+  it('compte sans fiche : message explicite ; compte créé avec l\'adresse d\'une fiche : rattaché', async () => {
+    const admin = await Client.login(h, (await makeUser(h, 'reunion-admin', [{ companyId, role: 'ADMIN' }])).email);
+    const signIn = async (address: string) => {
+      await admin.post('/users/invite', { email: address, firstName: 'Ange', lastName: 'Test', roleCodes: ['EMPLOYEE'], temporaryPassword: 'Provisoire-1' }).expect(201);
+      const temp = await Client.login(h, address, 'Provisoire-1');
+      await temp.post('/auth/change-password', { currentPassword: 'Provisoire-1', newPassword: 'Definitif#Averi-1' }).expect(200);
+      return Client.login(h, address, 'Definitif#Averi-1');
+    };
+    const orphan = await signIn(`reunion-seul-${tag}@test.local`);
+    expect((await orphan.get('/me/meeting').expect(404)).body.code).toBe('EMPLOYEE_NOT_LINKED');
+
+    const address = `reunion-fiche-${tag}@test.local`;
+    await h.prisma.employee.create({ data: { companyId, employeeNumber: 'R-2', firstName: 'Ange', lastName: 'Test', email: address, hireDate: new Date('2026-01-01') } });
+    await (await signIn(address)).get('/me/meeting').expect(200);
+  });
+
   it('refuse la présence hors du jour de la réunion', async () => {
     await hr.put('/meetings/settings', { weekday: todayDay === 1 ? 2 : 1 }).expect(200);
     await h.prisma.meetingParticipation.deleteMany({ where: { companyId } });

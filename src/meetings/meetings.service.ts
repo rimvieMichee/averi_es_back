@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
 import { today } from '../common/dates.js';
-import { conflict, notFound } from '../common/errors.js';
+import { conflict, notFound, notLinked } from '../common/errors.js';
 import { paged } from '../common/pagination/page.js';
 import { siteEmployee } from '../common/site.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -93,7 +93,7 @@ export class MeetingsService {
   // ========== Espace employé : l'employé est TOUJOURS déduit du compte connecté ==========
   private async me(ctx: AuthContext) {
     const e = await this.prisma.employee.findFirst({ where: { companyId: ctx.companyId!, userId: ctx.userId } });
-    if (!e) throw notFound();
+    if (!e) throw notLinked();
     return e;
   }
 
