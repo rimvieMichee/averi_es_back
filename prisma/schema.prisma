@@ -1066,6 +1066,9 @@ model MeetingParticipation {
   submittedAt DateTime?
   activities  Json      @default("[]")
   plans       Json      @default("[]")
+  // ========== Brouillon visible par le seul employé : { activities, plans } ==========
+  draft        Json?
+  draftSavedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

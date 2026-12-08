@@ -17,6 +17,17 @@ export class MeetingReportDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => ReportItemDto) plans!: ReportItemDto[];
 }
 
+// ========== Brouillon : saisie partielle acceptée (champs vides, listes vides) ==========
+export class DraftItemDto {
+  @IsString() @MaxLength(150) title!: string;
+  @IsString() @MaxLength(3000) detail!: string;
+}
+
+export class MeetingDraftDto {
+  @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => DraftItemDto) activities!: DraftItemDto[];
+  @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => DraftItemDto) plans!: DraftItemDto[];
+}
+
 export class ParticipationListQuery extends PageQuery {
   @IsOptional() @IsUUID() meetingId?: string;
 }

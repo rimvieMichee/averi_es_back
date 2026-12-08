@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
-import { today } from '../common/dates.js';
+import { addDaysUTC, today } from '../common/dates.js';
 import { conflict, notFound, notLinked } from '../common/errors.js';
 import { paged } from '../common/pagination/page.js';
 import { siteEmployee } from '../common/site.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { Prisma } from '../generated/prisma/client.js';
-import { meetingPeriods, nextOccurrence } from './meeting-dates.js';
-import type { MeetingReportDto, MeetingSettingsDto, ParticipationListQuery } from './meetings.dto.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { isoWeekday, meetingPeriods, nextOccurrence } from './meeting-dates.js';
+import type { MeetingDraftDto, MeetingReportDto, MeetingSettingsDto, ParticipationListQuery } from './meetings.dto.js';
 
 const EMPLOYEE = { select: { employeeNumber: true, firstName: true, lastName: true } } as const;
+// ========== Les responsables ne voient que les présences et les points envoyés, jamais un brouillon ==========
+const VISIBLE: Prisma.MeetingParticipationWhereInput = { OR: [{ presentAt: { not: null } }, { submittedAt: { not: null } }] };
+const clean = (items: { title: string; detail: string }[]) => items.map((i) => ({ title: i.title.trim(), detail: i.detail.trim() }));
 
 @Injectable()
 export class MeetingsService {
@@ -24,31 +27,51 @@ export class MeetingsService {
   async updateSettings(ctx: AuthContext, dto: MeetingSettingsDto) {
     const companyId = ctx.companyId!;
     const data = { meetingWeekday: dto.weekday, meetingTime: dto.time ?? null };
-    await this.prisma.$transaction([
-      this.prisma.companySettings.upsert({ where: { companyId }, update: data, create: { companyId, ...data } }),
-      // ========== Les séances à venir sans aucune participation suivent le nouveau jour ==========
-      this.prisma.meeting.deleteMany({ where: { companyId, date: { gte: today() }, participations: { none: {} } } }),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.companySettings.upsert({ where: { companyId }, update: data, create: { companyId, ...data } });
+      // ========== Séances à venir sans présence ni point envoyé : les vides disparaissent, celle qui porte des brouillons change de date ==========
+      const pending = await tx.meeting.findMany({
+        where: { companyId, date: { gte: today() }, participations: { none: VISIBLE } },
+        orderBy: { date: 'asc' }, include: { _count: { select: { participations: true } } },
+      });
+      await tx.meeting.deleteMany({ where: { companyId, id: { in: pending.filter((m) => !m._count.participations).map((m) => m.id) } } });
+      const drafted = pending.find((m) => m._count.participations && isoWeekday(m.date) !== dto.weekday);
+      const date = nextOccurrence(dto.weekday, today());
+      if (drafted && !(await tx.meeting.findUnique({ where: { companyId_date: { companyId, date } } }))) {
+        await tx.meeting.update({ where: { id: drafted.id }, data: { date, ...meetingPeriods(date) } });
+      }
+    });
     await this.audit.log({ actorId: ctx.userId, companyId, action: 'meeting.settings', resourceType: 'Company', resourceId: companyId, metadata: { weekday: dto.weekday } });
     return this.settings(ctx);
   }
 
-  // ========== La séance courante (aujourd'hui ou à venir) est créée à la première consultation ==========
-  private async current(companyId: string) {
-    const s = await this.prisma.companySettings.findUnique({ where: { companyId } });
-    if (!s?.meetingWeekday) return null;
-    const date = nextOccurrence(s.meetingWeekday, today());
+  // ========== Les séances sont créées à la première consultation ==========
+  private async session(companyId: string, date: Date, time: string | null) {
     const meeting = await this.prisma.meeting.upsert({
       where: { companyId_date: { companyId, date } }, update: {}, create: { companyId, date, ...meetingPeriods(date) },
     });
-    return { ...meeting, time: s.meetingTime, isToday: date.getTime() === today().getTime() };
+    return { ...meeting, time, isToday: date.getTime() === today().getTime() };
+  }
+
+  // ========== Séance courante : aujourd'hui ou à venir ==========
+  private async current(companyId: string) {
+    const s = await this.prisma.companySettings.findUnique({ where: { companyId } });
+    return s?.meetingWeekday ? this.session(companyId, nextOccurrence(s.meetingWeekday, today()), s.meetingTime) : null;
+  }
+
+  // ========== Séances ouvertes à la saisie : la courante, plus la suivante le jour J pour préparer dès maintenant ==========
+  private async openSessions(companyId: string) {
+    const current = await this.current(companyId);
+    if (!current) return [];
+    return current.isToday ? [current, await this.session(companyId, addDaysUTC(current.date, 7), current.time)] : [current];
   }
 
   // ========== Responsables : les 12 dernières séances avec le nombre de présents et de points reçus ==========
   async sessions(ctx: AuthContext) {
     const companyId = ctx.companyId!;
     const current = await this.current(companyId);
-    const meetings = await this.prisma.meeting.findMany({ where: { companyId }, orderBy: { date: 'desc' }, take: 12 });
+    // ========== La séance préparée à l'avance par les employés n'apparaît qu'à son tour ==========
+    const meetings = await this.prisma.meeting.findMany({ where: { companyId, ...(current ? { date: { lte: current.date } } : {}) }, orderBy: { date: 'desc' }, take: 12 });
     const employee = siteEmployee(ctx);
     const [headcount, rows] = await Promise.all([
       this.prisma.employee.count({ where: { companyId, status: { not: 'EXITED' }, ...employee } }),
@@ -71,6 +94,7 @@ export class MeetingsService {
       ...(q.meetingId ? { meetingId: q.meetingId } : {}),
       AND: [
         { employee: siteEmployee(ctx) },
+        VISIBLE,
         q.search ? { employee: { OR: [{ lastName: { contains: q.search, mode: 'insensitive' } }, { firstName: { contains: q.search, mode: 'insensitive' } }, { employeeNumber: { contains: q.search, mode: 'insensitive' } }] } } : {},
       ],
     };
@@ -85,7 +109,9 @@ export class MeetingsService {
   }
 
   async participation(ctx: AuthContext, id: string) {
-    const row = await this.prisma.meetingParticipation.findFirst({ where: { id, companyId: ctx.companyId! }, include: { employee: EMPLOYEE, meeting: true } });
+    const row = await this.prisma.meetingParticipation.findFirst({
+      where: { id, companyId: ctx.companyId!, ...VISIBLE }, omit: { draft: true, draftSavedAt: true }, include: { employee: EMPLOYEE, meeting: true },
+    });
     if (!row) throw notFound();
     return row;
   }
@@ -99,21 +125,21 @@ export class MeetingsService {
 
   async mine(ctx: AuthContext) {
     const e = await this.me(ctx);
-    const meeting = await this.current(e.companyId);
-    const participation = meeting ? await this.prisma.meetingParticipation.findUnique({ where: { meetingId_employeeId: { meetingId: meeting.id, employeeId: e.id } } }) : null;
-    return { meeting, participation };
+    const sessions = await this.openSessions(e.companyId);
+    const rows = await this.prisma.meetingParticipation.findMany({ where: { companyId: e.companyId, employeeId: e.id, meetingId: { in: sessions.map((m) => m.id) } } });
+    return { items: sessions.map((meeting) => ({ meeting, participation: rows.find((r) => r.meetingId === meeting.id) ?? null })) };
   }
 
   private async open(ctx: AuthContext, meetingId: string) {
     const e = await this.me(ctx);
-    const current = await this.current(e.companyId);
-    if (!current || current.id !== meetingId) throw conflict('MEETING_CLOSED', 'Cette séance n\'est plus ouverte');
-    return { e, current };
+    const meeting = (await this.openSessions(e.companyId)).find((m) => m.id === meetingId);
+    if (!meeting) throw conflict('MEETING_CLOSED', 'Cette séance n\'est plus ouverte');
+    return { e, meeting };
   }
 
   async markPresent(ctx: AuthContext, meetingId: string) {
-    const { e, current } = await this.open(ctx, meetingId);
-    if (!current.isToday) throw conflict('NOT_MEETING_DAY', 'La présence se marque le jour de la réunion');
+    const { e, meeting } = await this.open(ctx, meetingId);
+    if (!meeting.isToday) throw conflict('NOT_MEETING_DAY', 'La présence se marque le jour de la réunion');
     const key = { meetingId_employeeId: { meetingId, employeeId: e.id } };
     const row = await this.prisma.meetingParticipation.upsert({ where: key, update: {}, create: { companyId: e.companyId, meetingId, employeeId: e.id } });
     // ========== La première heure de présence est conservée ==========
@@ -121,10 +147,19 @@ export class MeetingsService {
     return this.mine(ctx);
   }
 
+  // ========== Brouillon : le point déjà envoyé reste tel quel tant que l'employé ne le renvoie pas ==========
+  async saveDraft(ctx: AuthContext, meetingId: string, dto: MeetingDraftDto) {
+    const { e } = await this.open(ctx, meetingId);
+    const data = { draft: { activities: clean(dto.activities), plans: clean(dto.plans) }, draftSavedAt: new Date() };
+    await this.prisma.meetingParticipation.upsert({
+      where: { meetingId_employeeId: { meetingId, employeeId: e.id } }, update: data, create: { companyId: e.companyId, meetingId, employeeId: e.id, ...data },
+    });
+    return this.mine(ctx);
+  }
+
   async submit(ctx: AuthContext, meetingId: string, dto: MeetingReportDto) {
     const { e } = await this.open(ctx, meetingId);
-    const clean = (items: MeetingReportDto['activities']) => items.map((i) => ({ title: i.title.trim(), detail: i.detail.trim() }));
-    const data = { activities: clean(dto.activities), plans: clean(dto.plans), submittedAt: new Date() };
+    const data = { activities: clean(dto.activities), plans: clean(dto.plans), submittedAt: new Date(), draft: Prisma.DbNull, draftSavedAt: null };
     await this.prisma.meetingParticipation.upsert({
       where: { meetingId_employeeId: { meetingId, employeeId: e.id } }, update: data, create: { companyId: e.companyId, meetingId, employeeId: e.id, ...data },
     });

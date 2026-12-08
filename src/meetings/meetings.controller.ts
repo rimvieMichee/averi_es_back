@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import type { AuthContext } from '../common/auth-context.js';
 import { Ctx, RequirePermissions } from '../common/decorators/index.js';
 import { PERMISSIONS as P } from '../common/permissions.js';
-import { MeetingReportDto, MeetingSettingsDto, ParticipationListQuery } from './meetings.dto.js';
+import { MeetingDraftDto, MeetingReportDto, MeetingSettingsDto, ParticipationListQuery } from './meetings.dto.js';
 import { MeetingsService } from './meetings.service.js';
 
 // ========== Réunions : vue des responsables (DG, RH, administrateur) ==========
@@ -25,5 +25,6 @@ export class MyMeetingController {
 
   @Get() mine(@Ctx() c: AuthContext) { return this.meetings.mine(c); }
   @HttpCode(200) @Post(':id/presence') presence(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.meetings.markPresent(c, id); }
+  @Put(':id/draft') draft(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: MeetingDraftDto) { return this.meetings.saveDraft(c, id, d); }
   @Put(':id/report') report(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: MeetingReportDto) { return this.meetings.submit(c, id, d); }
 }
