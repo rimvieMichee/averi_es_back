@@ -27,6 +27,8 @@
     "db:bootstrap": "tsx prisma/bootstrap.ts",
     "db:seed:burkina": "tsx prisma/seed-burkina.ts",
     "db:seed:burkina:remote": "SEED_TARGET=remote tsx prisma/seed-burkina.ts",
+    "db:seed:meetings": "tsx prisma/seed-meetings.ts",
+    "db:seed:meetings:remote": "SEED_TARGET=remote tsx prisma/seed-meetings.ts",
     "db:migrate:remote": "DATABASE_URL=\"$REMOTE_DATABASE_URL\" DIRECT_URL=\"$REMOTE_DATABASE_URL\" prisma migrate deploy"
   },
   "dependencies": {
