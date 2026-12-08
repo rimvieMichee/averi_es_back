@@ -60,6 +60,10 @@ export class ChangeStatusDto {
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }
 
+export class EmployeeAccountDto {
+  @IsString() @MinLength(8) @MaxLength(200) temporaryPassword!: string;
+}
+
 export class EmployeeListQuery extends PageQuery {
   @IsOptional() @IsIn(['ACTIVE', 'SUSPENDED', 'NOTICE', 'EXITED']) status?: string;
   @IsOptional() @IsUUID() departmentId?: string;

@@ -25,6 +25,8 @@ export const PERMISSIONS = {
   REPORTS_READ: 'reports.read',
   AUDIT_READ: 'audit.read',
   SELF_READ: 'self.read',
+  MEETINGS_READ: 'meetings.read',
+  MEETINGS_MANAGE: 'meetings.manage',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -37,7 +39,7 @@ export const SYSTEM_ROLES: Record<string, { name: string; permissions: Permissio
     permissions: [
       P.COMPANY_SETTINGS_MANAGE, P.USERS_MANAGE, P.ORGANIZATION_MANAGE, P.EMPLOYEES_READ,
       P.EMPLOYEES_CREATE, P.EMPLOYEES_UPDATE, P.CONTRACTS_READ, P.CONTRACTS_MANAGE,
-      P.DOCUMENTS_READ, P.DOCUMENTS_MANAGE, P.REPORTS_READ, P.AUDIT_READ,
+      P.DOCUMENTS_READ, P.DOCUMENTS_MANAGE, P.REPORTS_READ, P.AUDIT_READ, P.MEETINGS_READ, P.MEETINGS_MANAGE,
     ],
   },
   HR: {
@@ -45,7 +47,7 @@ export const SYSTEM_ROLES: Record<string, { name: string; permissions: Permissio
     permissions: [
       P.ORGANIZATION_MANAGE, P.EMPLOYEES_READ, P.EMPLOYEES_CREATE, P.EMPLOYEES_UPDATE,
       P.CONTRACTS_READ, P.CONTRACTS_MANAGE, P.DOCUMENTS_READ, P.DOCUMENTS_MANAGE,
-      P.PAYSLIPS_READ, P.REPORTS_READ,
+      P.PAYSLIPS_READ, P.REPORTS_READ, P.MEETINGS_READ, P.MEETINGS_MANAGE,
     ],
   },
   PAYROLL_MANAGER: {
@@ -60,7 +62,7 @@ export const SYSTEM_ROLES: Record<string, { name: string; permissions: Permissio
     name: 'Directeur / DG',
     permissions: [
       P.EMPLOYEES_READ, P.CONTRACTS_READ, P.COMPENSATION_READ, P.PAYROLL_READ, P.PAYROLL_APPROVE,
-      P.PAYMENTS_READ, P.PAYSLIPS_READ, P.REPORTS_READ,
+      P.PAYMENTS_READ, P.PAYSLIPS_READ, P.REPORTS_READ, P.MEETINGS_READ, P.MEETINGS_MANAGE,
     ],
   },
   ACCOUNTANT: {

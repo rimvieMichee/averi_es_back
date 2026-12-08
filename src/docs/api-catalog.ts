@@ -3,6 +3,7 @@ export interface OpDoc { tag: string; summary: string; description?: string }
 
 export const TAGS: { name: string; description: string }[] = [
   { name: 'Système', description: 'Santé du service.' },
+  { name: 'Réunions', description: 'Réunion hebdomadaire : jour choisi par les responsables, présence et point des employés.' },
   { name: 'Authentification', description: 'Connexion par cookies httpOnly (access JWT 15 min + refresh opaque 7 j avec rotation), protection CSRF, verrouillage après 5 échecs / 15 min, invitations et réinitialisation de mot de passe.' },
   { name: 'Plateforme — entreprises', description: 'Réservé au Super Admin. Création d\'un tenant (entreprise + paramètres + rôles + abonnement + facture + invitation de l\'administrateur) en une transaction, puis cycle de vie (ACTIVE, SUSPENDED, ARCHIVED).' },
   { name: 'Plateforme — forfaits et abonnements', description: 'Réservé au Super Admin. Forfaits, abonnements (ACTIVE, GRACE, EXPIRED), factures et règlements idempotents. Un prix modifié n\'affecte pas les abonnements existants.' },
@@ -29,6 +30,15 @@ export const OPS: Record<string, OpDoc> = {
   AuthController_refresh: { tag: 'Authentification', summary: 'Renouveler la session', description: 'Rotation du refresh token (la réutilisation d\'un ancien jeton révoque toute la famille). Exige l\'en-tête `X-CSRF-Token`. La valeur du cookie `averi_csrf` change à chaque appel.' },
   AuthController_logout: { tag: 'Authentification', summary: 'Se déconnecter', description: 'Révoque la session et efface les cookies. Répond 204.' },
   AuthController_me: { tag: 'Authentification', summary: 'Profil de l\'utilisateur connecté', description: 'Identité, rôles, permissions effectives, entreprises accessibles et entreprise active.' },
+  MeetingsController_sessions: { tag: 'Réunions', summary: 'Séances de réunion', description: '12 dernières séances avec présents et points reçus.' },
+  MeetingsController_settings: { tag: 'Réunions', summary: 'Jour de réunion', description: 'Jour (1 = lundi) et heure de la réunion hebdomadaire.' },
+  MeetingsController_update: { tag: 'Réunions', summary: 'Choisir le jour de réunion', description: 'Les séances à venir sans participation sont recréées selon le nouveau jour.' },
+  MeetingsController_list: { tag: 'Réunions', summary: 'Participations', description: 'Tableau paginé : employé, date de séance, heures de présence et d\'envoi.' },
+  MeetingsController_one: { tag: 'Réunions', summary: 'Détail d\'une participation', description: 'Activités de la semaine et perspectives envoyées par l\'employé.' },
+  MyMeetingController_mine: { tag: 'Réunions', summary: 'Ma réunion en cours', description: 'Séance courante, périodes couvertes et ma participation.' },
+  MyMeetingController_presence: { tag: 'Réunions', summary: 'Marquer ma présence', description: 'Uniquement le jour de la réunion.' },
+  MyMeetingController_report: { tag: 'Réunions', summary: 'Envoyer mon point', description: 'Activités de la semaine et perspectives. Modifiable jusqu\'au jour de la réunion inclus.' },
+  EmployeesController_account: { tag: 'Employés', summary: 'Créer l\'accès employé', description: 'Compte avec mot de passe provisoire à changer à la première connexion.' },
   AuthController_changePassword: { tag: 'Authentification', summary: 'Changer son mot de passe', description: 'Obligatoire à la première connexion avec un mot de passe provisoire (toutes les autres routes répondent 403 `PASSWORD_CHANGE_REQUIRED`). Ferme les autres sessions.' },
   AuthController_switchCompany: { tag: 'Authentification', summary: 'Changer d\'entreprise active', description: 'Pour un utilisateur rattaché à plusieurs entreprises. Émet un nouveau jeton d\'accès.' },
   AuthController_forgot: { tag: 'Authentification', summary: 'Mot de passe oublié', description: 'Réponse identique que le compte existe ou non (pas d\'énumération de comptes). Répond 204.' },

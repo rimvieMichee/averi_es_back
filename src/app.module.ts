@@ -18,6 +18,7 @@ import { CompensationModule } from './compensation/compensation.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PayslipsModule } from './payslips/payslips.module.js';
 import { MeModule } from './me/me.module.js';
+import { MeetingsModule } from './meetings/meetings.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { PayrollModule } from './payroll/payroll.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -40,7 +41,7 @@ import { PlatformModule } from './platform/platform.module.js';
     DocumentsModule,
     UsersModule,
     CompensationModule,
-    PayrollModule, PaymentsModule, PayslipsModule, MeModule, ReportsModule,
+    PayrollModule, PaymentsModule, PayslipsModule, MeModule, ReportsModule, MeetingsModule,
   ],
   controllers: [AppController, CompanyController],
   providers: [

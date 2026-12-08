@@ -11,6 +11,8 @@ import { PERMISSIONS as P } from '../common/permissions.js';
 import { setSalaryTx } from '../compensation/salary.util.js';
 import type { AppEnv } from '../config/env.js';
 import { ContractsService } from '../contracts/contracts.service.js';
+import { PasswordService } from '../auth/password.service.js';
+import { createTemporaryAccount } from '../common/provisioning.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MailService } from '../notifications/mail.service.js';
@@ -37,8 +39,7 @@ export class EmployeesService {
     private readonly audit: AuditService,
     private readonly contracts: ContractsService,
     private readonly mail: MailService,
-    private readonly config: ConfigService<AppEnv, true>,
-  ) {}
+    private readonly config: ConfigService<AppEnv, true>, private readonly passwords: PasswordService) {}
 
   // ========== Périmètre de lecture : un manager seul ne voit que son équipe directe ==========
   private async scope(ctx: AuthContext): Promise<Prisma.EmployeeWhereInput> {
@@ -236,6 +237,31 @@ export class EmployeesService {
     await this.mail.send(e.email, 'Votre espace employé Averi', `${this.config.get('WEB_ORIGIN', { infer: true })}/accept-invitation?token=${token}\nCe lien expire dans 7 jours.`);
     await this.audit.log({ actorId: ctx.userId, companyId: ctx.companyId, action: 'employee.invite', resourceType: 'Employee', resourceId: id });
     return { invited: e.email };
+  }
+
+  // ========== Accès à l'espace employé : compte avec mot de passe provisoire, ou rattachement d'un membre existant ==========
+  async createAccount(ctx: AuthContext, id: string, temporaryPassword: string) {
+    const e = await this.mustFind(ctx, id);
+    const companyId = ctx.companyId!;
+    if (!e.email) throw new BadRequestException({ code: 'EMAIL_REQUIRED', message: 'Ajoutez d\'abord une adresse e-mail à cet employé' });
+    if (e.userId) throw conflict('ALREADY_LINKED', 'Cet employé a déjà un accès');
+    const email = e.email.toLowerCase();
+    const passwordHash = await this.passwords.hash(temporaryPassword);
+    const created = await this.prisma.$transaction(async (tx) => {
+      // ========== Déjà membre de CETTE entreprise : on rattache, sans toucher à son mot de passe ==========
+      const member = await tx.companyMembership.findFirst({ where: { companyId, status: 'ACTIVE', user: { email } } });
+      if (member) {
+        const role = await tx.role.findUniqueOrThrow({ where: { companyId_code: { companyId, code: 'EMPLOYEE' } } });
+        await tx.membershipRole.createMany({ data: [{ companyId, membershipId: member.id, roleId: role.id }], skipDuplicates: true });
+        await tx.employee.update({ where: { id }, data: { userId: member.userId } });
+        return false;
+      }
+      const user = await createTemporaryAccount(tx, { companyId, email, firstName: e.firstName, lastName: e.lastName, passwordHash, roleCodes: ['EMPLOYEE'] });
+      await tx.employee.update({ where: { id }, data: { userId: user.id } });
+      return true;
+    });
+    await this.audit.log({ actorId: ctx.userId, companyId, action: 'employee.account.create', resourceType: 'Employee', resourceId: id });
+    return { email, passwordCreated: created };
   }
 
   async deactivateAccess(ctx: AuthContext, id: string) {

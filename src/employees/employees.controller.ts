@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Que
 import type { AuthContext } from '../common/auth-context.js';
 import { Ctx, RequireAnyPermission, RequirePermissions } from '../common/decorators/index.js';
 import { PERMISSIONS as P } from '../common/permissions.js';
-import { ChangeStatusDto, CreateEmployeeDto, EmployeeListQuery, NewAssignmentDto, UpdateEmployeeDto } from './dto/employee.dto.js';
+import { EmployeeAccountDto, ChangeStatusDto, CreateEmployeeDto, EmployeeListQuery, NewAssignmentDto, UpdateEmployeeDto } from './dto/employee.dto.js';
 import { EmployeesService } from './employees.service.js';
 
 const READ = [P.EMPLOYEES_READ, P.EMPLOYEES_READ_LIMITED] as const;
@@ -37,6 +37,9 @@ export class EmployeesController {
 
   @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/invite')
   invite(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.invite(c, id); }
+
+  @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/account')
+  account(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() d: EmployeeAccountDto) { return this.employees.createAccount(c, id, d.temporaryPassword); }
 
   @RequirePermissions(P.EMPLOYEES_UPDATE) @HttpCode(200) @Post(':id/deactivate-access')
   deactivate(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.employees.deactivateAccess(c, id); }
