@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
@@ -95,7 +96,7 @@ export class MeService {
 
   // ========== Côté RH ==========
   async listCorrections(ctx: AuthContext, q: PageQuery & { status?: string }) {
-    const where = { companyId: ctx.companyId!, ...(q.status ? { status: q.status as never } : { status: 'PENDING' as const }) };
+    const where = { companyId: ctx.companyId!, ...(ctx.establishmentId ? { AND: [{ employee: siteEmployee(ctx) }] } : {}), ...(q.status ? { status: q.status as never } : { status: 'PENDING' as const }) };
     const [rows, total] = await Promise.all([
       this.prisma.correctionRequest.findMany({ where, orderBy: { createdAt: 'asc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { employee: { select: { employeeNumber: true, firstName: true, lastName: true } } } }),
       this.prisma.correctionRequest.count({ where }),

@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
@@ -182,6 +183,7 @@ export class PayrollService {
     await this.getPeriod(ctx, periodId);
     const where: Prisma.PayrollWhereInput = {
       companyId: ctx.companyId!, periodId, status: { not: 'CANCELLED' },
+      ...(ctx.establishmentId ? { AND: [{ employee: siteEmployee(ctx) }] } : {}),
       ...(q.search ? { employee: { OR: [{ lastName: { contains: q.search, mode: 'insensitive' } }, { firstName: { contains: q.search, mode: 'insensitive' } }, { employeeNumber: { contains: q.search } }] } } : {}),
     };
     const [rows, total] = await Promise.all([

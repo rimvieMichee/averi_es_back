@@ -29,6 +29,7 @@ export const OPS: Record<string, OpDoc> = {
   AuthController_refresh: { tag: 'Authentification', summary: 'Renouveler la session', description: 'Rotation du refresh token (la réutilisation d\'un ancien jeton révoque toute la famille). Exige l\'en-tête `X-CSRF-Token`. La valeur du cookie `averi_csrf` change à chaque appel.' },
   AuthController_logout: { tag: 'Authentification', summary: 'Se déconnecter', description: 'Révoque la session et efface les cookies. Répond 204.' },
   AuthController_me: { tag: 'Authentification', summary: 'Profil de l\'utilisateur connecté', description: 'Identité, rôles, permissions effectives, entreprises accessibles et entreprise active.' },
+  AuthController_changePassword: { tag: 'Authentification', summary: 'Changer son mot de passe', description: 'Obligatoire à la première connexion avec un mot de passe provisoire (toutes les autres routes répondent 403 `PASSWORD_CHANGE_REQUIRED`). Ferme les autres sessions.' },
   AuthController_switchCompany: { tag: 'Authentification', summary: 'Changer d\'entreprise active', description: 'Pour un utilisateur rattaché à plusieurs entreprises. Émet un nouveau jeton d\'accès.' },
   AuthController_forgot: { tag: 'Authentification', summary: 'Mot de passe oublié', description: 'Réponse identique que le compte existe ou non (pas d\'énumération de comptes). Répond 204.' },
   AuthController_reset: { tag: 'Authentification', summary: 'Définir un nouveau mot de passe', description: 'Avec le jeton reçu par e-mail (usage unique, haché en base). Révoque les sessions existantes. Répond 204.' },

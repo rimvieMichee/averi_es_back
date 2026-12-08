@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
@@ -64,7 +65,7 @@ export class PayslipsService {
   }
 
   async list(ctx: AuthContext, q: PageQuery & { periodId?: string; employeeId?: string }) {
-    const where = { companyId: ctx.companyId!, ...(q.employeeId ? { payroll: { employeeId: q.employeeId } } : {}), ...(q.periodId ? { payroll: { periodId: q.periodId } } : {}) };
+    const where = { companyId: ctx.companyId!, ...(ctx.establishmentId ? { AND: [{ payroll: { employee: siteEmployee(ctx) } }] } : {}), ...(q.employeeId ? { payroll: { employeeId: q.employeeId } } : {}), ...(q.periodId ? { payroll: { periodId: q.periodId } } : {}) };
     const [rows, total] = await Promise.all([
       this.prisma.payslip.findMany({ where, orderBy: { generatedAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
       this.prisma.payslip.count({ where }),

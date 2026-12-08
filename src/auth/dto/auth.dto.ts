@@ -5,6 +5,11 @@ export class LoginDto {
   @IsString() @MinLength(1) @MaxLength(200) password!: string;
 }
 
+export class ChangePasswordDto {
+  @IsString() @MinLength(1) @MaxLength(200) currentPassword!: string;
+  @IsString() @MinLength(1) @MaxLength(200) newPassword!: string;
+}
+
 export class SwitchCompanyDto {
   @IsUUID() companyId!: string;
 }

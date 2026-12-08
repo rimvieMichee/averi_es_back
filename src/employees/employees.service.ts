@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
@@ -65,6 +66,7 @@ export class EmployeesService {
       AND: [
         { companyId: ctx.companyId! },
         await this.scope(ctx),
+        siteEmployee(ctx),
         q.status ? { status: q.status as never } : {},
         q.search ? { OR: [{ lastName: { contains: q.search, mode: 'insensitive' } }, { firstName: { contains: q.search, mode: 'insensitive' } }, { employeeNumber: { contains: q.search, mode: 'insensitive' } }] } : {},
         q.departmentId || q.establishmentId || q.positionId

@@ -11,6 +11,9 @@ export interface AuthContext {
   companyStatus: string | null;
   roles: string[];
   permissions: string[];
+  mustChangePassword?: boolean;
+  // ========== Établissement choisi pour l'affichage (en-tête x-establishment-id), vérifié côté serveur ==========
+  establishmentId?: string | null;
 }
 
 export type AuthedRequest = Request & { auth?: AuthContext; requestId?: string };

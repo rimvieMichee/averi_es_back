@@ -15,6 +15,10 @@ export class PermissionsGuard implements CanActivate {
     const auth = ctx.switchToHttp().getRequest<AuthedRequest>().auth;
     if (!auth) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Accès refusé' });
 
+    // ========== Mot de passe provisoire : seules les routes de session restent ouvertes jusqu'au changement ==========
+    if (auth.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY, targets)) {
+      throw new ForbiddenException({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Changez votre mot de passe provisoire pour continuer' });
+    }
     if (this.reflector.getAllAndOverride<boolean>(PLATFORM_ONLY, targets)) {
       if (!auth.isSuperAdmin) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Accès refusé' });
       return true;

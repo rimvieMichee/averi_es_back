@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
@@ -130,6 +131,7 @@ export class PaymentsService {
 
   async list(ctx: AuthContext, q: PageQuery & { status?: string; method?: string; periodId?: string; employeeId?: string }) {
     const where: Prisma.PaymentWhereInput = {
+      ...(ctx.establishmentId ? { AND: [{ allocations: { some: { payroll: { employee: siteEmployee(ctx) } } } }] } : {}),
       companyId: ctx.companyId!, ...(q.status ? { status: q.status as never } : {}), ...(q.method ? { method: q.method as never } : {}),
       ...(q.periodId || q.employeeId ? { allocations: { some: { payroll: { ...(q.periodId ? { periodId: q.periodId } : {}), ...(q.employeeId ? { employeeId: q.employeeId } : {}) } } } } : {}),
     };
@@ -150,6 +152,7 @@ export class PaymentsService {
     if (!period) throw notFound();
     const where: Prisma.PayrollWhereInput = {
       companyId: ctx.companyId!, periodId, status: { in: ['APPROVED', 'PARTIALLY_PAID', 'PAID'] },
+      ...(ctx.establishmentId ? { AND: [{ employee: siteEmployee(ctx) }] } : {}),
       ...(q.search ? { employee: { OR: [{ lastName: { contains: q.search, mode: 'insensitive' } }, { firstName: { contains: q.search, mode: 'insensitive' } }, { employeeNumber: { contains: q.search } }] } } : {}),
     };
     const [rows, total] = await Promise.all([

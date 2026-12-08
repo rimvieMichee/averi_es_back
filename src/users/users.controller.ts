@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import type { AuthContext } from '../common/auth-context.js';
 import { Ctx, RequirePermissions } from '../common/decorators/index.js';
 import { PageQuery } from '../common/pagination/page.js';
@@ -11,6 +11,8 @@ class InviteUserDto {
   @IsString() @MinLength(1) @MaxLength(100) firstName!: string;
   @IsString() @MinLength(1) @MaxLength(100) lastName!: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @IsString({ each: true }) roleCodes!: string[];
+  // ========== Fourni : le compte est créé tout de suite, à changer à la première connexion. Absent : invitation par e-mail ==========
+  @IsOptional() @IsString() @MinLength(8) @MaxLength(200) temporaryPassword?: string;
 }
 class RolesDto { @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @IsString({ each: true }) roleCodes!: string[] }
 class PermissionsDto { @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) permissions!: string[] }

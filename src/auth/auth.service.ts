@@ -122,12 +122,30 @@ export class AuthService {
     return this.tokens.signAccess({ sub: ctx.userId, cid: companyId });
   }
 
+  // ========== Changement de mot de passe par l'utilisateur connecté : toutes les autres sessions sont fermées ==========
+  async changePassword(ctx: AuthContext, current: string, next: string, client: ClientInfo): Promise<Session> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: ctx.userId } });
+    if (!(await this.passwords.verify(user.passwordHash, current))) {
+      throw new BadRequestException({ code: 'CURRENT_PASSWORD_INVALID', message: 'Mot de passe actuel incorrect' });
+    }
+    this.passwords.assertStrong(next);
+    if (next === current) throw new BadRequestException({ code: 'SAME_PASSWORD', message: 'Le nouveau mot de passe doit être différent de l\'actuel' });
+    const passwordHash = await this.passwords.hash(next);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false, failedLogins: 0, lockedUntil: null } }),
+      this.prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
+    ]);
+    await this.audit.log({ actorId: user.id, companyId: ctx.companyId, action: 'auth.password.change', resourceType: 'User', resourceId: user.id, ip: client.ip });
+    return this.issueSession(user.id, ctx.companyId, randomUUID(), client);
+  }
+
   async me(ctx: AuthContext) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: ctx.userId } });
     const memberships = ctx.isSuperAdmin ? [] : await this.activeMemberships(ctx.userId);
     return {
       user: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName },
       isSuperAdmin: ctx.isSuperAdmin,
+      mustChangePassword: user.mustChangePassword,
       companyId: ctx.companyId,
       roles: ctx.roles,
       permissions: ctx.permissions,
@@ -155,7 +173,7 @@ export class AuthService {
     const claimed = await this.prisma.passwordResetToken.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
     if (claimed.count === 0) throw bad();
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash, failedLogins: 0, lockedUntil: null, status: 'ACTIVE' } }),
+      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash, mustChangePassword: false, failedLogins: 0, lockedUntil: null, status: 'ACTIVE' } }),
       // ========== Toutes les sessions existantes sont révoquées ==========
       this.prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);

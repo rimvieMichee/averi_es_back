@@ -1,3 +1,4 @@
+import { siteEmployee } from '../common/site.js';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
@@ -120,6 +121,7 @@ export class ContractsService {
     const t = today();
     const where: Prisma.EmploymentContractWhereInput = {
       companyId: ctx.companyId!,
+      ...(ctx.establishmentId ? { AND: [{ employee: siteEmployee(ctx) }] } : {}),
       ...(q.status ? { status: q.status as never } : {}),
       ...(q.contractType ? { contractType: q.contractType.toUpperCase() } : {}),
       ...(q.employeeId ? { employeeId: q.employeeId } : {}),

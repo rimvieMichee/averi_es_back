@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../common/auth-context.js';
+import { PasswordService } from '../auth/password.service.js';
+import { createTemporaryAccount } from '../common/provisioning.js';
 import { paged } from '../common/pagination/page.js';
 import { PERMISSIONS, SYSTEM_ROLES } from '../common/permissions.js';
 import type { AppEnv } from '../config/env.js';
@@ -31,6 +33,7 @@ export class CompaniesService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     private readonly config: ConfigService<AppEnv, true>,
+    private readonly passwords: PasswordService,
   ) {}
 
   // ========== Catalogue de permissions garanti au démarrage (idempotent) ==========
@@ -42,6 +45,7 @@ export class CompaniesService {
   async create(actor: AuthContext, dto: CreateCompanyDto) {
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : new Date();
     const invite = this.newInvitationToken();
+    const passwordHash = dto.admin.temporaryPassword ? await this.passwords.hash(dto.admin.temporaryPassword) : null;
     let company;
     try {
       company = await this.prisma.$transaction(async (tx) => {
@@ -54,7 +58,8 @@ export class CompaniesService {
         });
         await this.provisionRoles(tx, c.id);
         const { subscription, invoice } = await this.subs.createSubscriptionWithInvoice(tx, c.id, dto.planId, startsAt);
-        await this.createInvitation(tx, c.id, dto.admin, invite.hash, actor.userId);
+        if (passwordHash) await createTemporaryAccount(tx, { companyId: c.id, email: dto.admin.email, firstName: dto.admin.firstName, lastName: dto.admin.lastName, passwordHash, roleCodes: ['ADMIN'] });
+        else await this.createInvitation(tx, c.id, dto.admin, invite.hash, actor.userId);
         return { ...c, subscriptionId: subscription.id, invoiceId: invoice.id, invoiceNumber: invoice.number };
       });
     } catch (e) {
@@ -63,7 +68,7 @@ export class CompaniesService {
       }
       throw e;
     }
-    await this.sendInvitation(dto.admin.email, dto.name, invite.token);
+    if (!passwordHash) await this.sendInvitation(dto.admin.email, dto.name, invite.token);
     await this.audit.log({ actorId: actor.userId, companyId: company.id, action: 'platform.company.create', resourceType: 'Company', resourceId: company.id, metadata: { name: dto.name, planId: dto.planId } });
     return company;
   }
@@ -73,6 +78,12 @@ export class CompaniesService {
     const company = await this.prisma.company.findUnique({ where: { id: companyId } });
     if (!company) throw notFound();
     if (company.status === 'ARCHIVED') throw new ConflictException({ code: 'COMPANY_ARCHIVED', message: 'Entreprise archivée' });
+    if (dto.temporaryPassword) {
+      const passwordHash = await this.passwords.hash(dto.temporaryPassword);
+      await this.prisma.$transaction((tx) => createTemporaryAccount(tx, { companyId, email: dto.email, firstName: dto.firstName, lastName: dto.lastName, passwordHash, roleCodes: ['ADMIN'] }));
+      await this.audit.log({ actorId: actor.userId, companyId, action: 'platform.company.create_admin', resourceType: 'Company', resourceId: companyId, metadata: { email: dto.email } });
+      return { created: dto.email.toLowerCase() };
+    }
     const invite = this.newInvitationToken();
     await this.prisma.$transaction(async (tx) => {
       // ========== Les invitations non utilisées pour le même e-mail sont invalidées ==========

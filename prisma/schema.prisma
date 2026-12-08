@@ -308,6 +308,8 @@ model User {
   // ========== Super Administrateur : compte plateforme sans appartenance d'entreprise ==========
   isSuperAdmin Boolean    @default(false)
   status       UserStatus @default(INVITED)
+  // ========== Mot de passe provisoire attribué par un administrateur : changement imposé à la première connexion ==========
+  mustChangePassword Boolean @default(false)
   mfaSecretEnc String?
   failedLogins Int        @default(0)
   lockedUntil  DateTime?

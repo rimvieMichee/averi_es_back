@@ -7,7 +7,7 @@ import { AuthenticatedOnly, Ctx, Public } from '../common/decorators/index.js';
 import type { AppEnv } from '../config/env.js';
 import { AuthService, ClientInfo, Session } from './auth.service.js';
 import { COOKIE_ACCESS, COOKIE_CSRF, COOKIE_REFRESH, HEADER_CSRF } from './constants.js';
-import { AcceptInvitationDto, ForgotPasswordDto, LoginDto, ResetPasswordDto, SwitchCompanyDto } from './dto/auth.dto.js';
+import { AcceptInvitationDto, ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto, SwitchCompanyDto } from './dto/auth.dto.js';
 import { TokenService } from './token.service.js';
 
 @Controller('auth')
@@ -47,6 +47,14 @@ export class AuthController {
   @Get('me')
   me(@Ctx() ctx: AuthContext) {
     return this.auth.me(ctx);
+  }
+
+  @AuthenticatedOnly() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @HttpCode(200)
+  @Post('change-password')
+  async changePassword(@Ctx() ctx: AuthContext, @Body() dto: ChangePasswordDto, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
+    const session = await this.auth.changePassword(ctx, dto.currentPassword, dto.newPassword, this.client(req));
+    this.setCookies(res, session);
+    return { ok: true };
   }
 
   @AuthenticatedOnly() @HttpCode(200)

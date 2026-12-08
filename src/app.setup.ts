@@ -22,7 +22,7 @@ export function configureApp(app: INestApplication, opts: { swagger?: boolean; w
     res.setHeader('X-Request-Id', id);
     next();
   });
-  if (opts.webOrigin) app.enableCors({ origin: opts.webOrigin, credentials: true, allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key'] });
+  if (opts.webOrigin) app.enableCors({ origin: opts.webOrigin, credentials: true, allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key', 'X-Establishment-Id'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   if (opts.swagger) {

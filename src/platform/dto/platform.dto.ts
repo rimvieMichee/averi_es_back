@@ -10,6 +10,8 @@ export class AdminInviteDto {
   @IsEmail() @MaxLength(254) email!: string;
   @IsString() @MinLength(1) @MaxLength(100) firstName!: string;
   @IsString() @MinLength(1) @MaxLength(100) lastName!: string;
+  // ========== Fourni : compte créé avec ce mot de passe provisoire. Absent : invitation par e-mail ==========
+  @IsOptional() @IsString() @MinLength(8) @MaxLength(200) temporaryPassword?: string;
 }
 
 export class CompanyIdentityDto {

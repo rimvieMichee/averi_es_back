@@ -9,6 +9,8 @@ import { PERMISSIONS, PermissionCode } from '../common/permissions.js';
 import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailService } from '../notifications/mail.service.js';
+import { PasswordService } from '../auth/password.service.js';
+import { createTemporaryAccount } from '../common/provisioning.js';
 
 // ========== Séparation des tâches : ces permissions ne peuvent pas cohabiter dans un même rôle ==========
 const INCOMPATIBLE: [PermissionCode, PermissionCode][] = [
@@ -21,7 +23,7 @@ const INCOMPATIBLE: [PermissionCode, PermissionCode][] = [
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly mail: MailService,
-    private readonly config: ConfigService<AppEnv, true>,
+    private readonly config: ConfigService<AppEnv, true>, private readonly passwords: PasswordService,
   ) {}
 
   async list(ctx: AuthContext, q: PageQuery) {
@@ -41,12 +43,18 @@ export class UsersService {
     return { ...paged(items, total, q, { search: q.search }), pendingInvitations: invitations };
   }
 
-  async invite(ctx: AuthContext, dto: { email: string; firstName: string; lastName: string; roleCodes: string[] }) {
+  async invite(ctx: AuthContext, dto: { email: string; firstName: string; lastName: string; roleCodes: string[]; temporaryPassword?: string }) {
     const roles = await this.prisma.role.findMany({ where: { companyId: ctx.companyId!, code: { in: dto.roleCodes } } });
     if (roles.length !== new Set(dto.roleCodes).size) throw notFound();
     const email = dto.email.toLowerCase();
     const existing = await this.prisma.companyMembership.findFirst({ where: { companyId: ctx.companyId!, user: { email }, status: { in: ['ACTIVE', 'INVITED'] } } });
     if (existing) throw conflict('ALREADY_MEMBER', 'Cet utilisateur appartient déjà à l\'entreprise');
+    if (dto.temporaryPassword) {
+      const passwordHash = await this.passwords.hash(dto.temporaryPassword);
+      const user = await this.prisma.$transaction((tx) => createTemporaryAccount(tx, { companyId: ctx.companyId!, email, firstName: dto.firstName, lastName: dto.lastName, passwordHash, roleCodes: dto.roleCodes }));
+      await this.audit.log({ actorId: ctx.userId, companyId: ctx.companyId, action: 'user.create', resourceType: 'User', resourceId: user.id, metadata: { email, roles: dto.roleCodes } });
+      return { created: email };
+    }
     const token = randomBytes(32).toString('base64url');
     await this.prisma.$transaction(async (tx) => {
       await tx.invitation.updateMany({ where: { companyId: ctx.companyId!, email, acceptedAt: null }, data: { expiresAt: new Date() } });
