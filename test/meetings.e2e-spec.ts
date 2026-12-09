@@ -76,20 +76,37 @@ describe('Réunions', () => {
     expect(sent.submittedAt).not.toBeNull();
   });
 
-  it('compte sans fiche : message explicite ; compte créé avec l\'adresse d\'une fiche : rattaché', async () => {
+  it('nouvel utilisateur : fiche choisie dans la liste ; compte externe relié ensuite', async () => {
     const admin = await Client.login(h, (await makeUser(h, 'reunion-admin', [{ companyId, role: 'ADMIN' }])).email);
+    const make = (employeeNumber: string) => h.prisma.employee.create({ data: { companyId, employeeNumber, firstName: 'Ange', lastName: 'Test', hireDate: new Date('2026-01-01') } });
+    const invite = (address: string, extra: object) => admin.post('/users/invite', { email: address, firstName: 'Ange', lastName: 'Test', temporaryPassword: 'Provisoire-1', ...extra });
     const signIn = async (address: string) => {
-      await admin.post('/users/invite', { email: address, firstName: 'Ange', lastName: 'Test', roleCodes: ['EMPLOYEE'], temporaryPassword: 'Provisoire-1' }).expect(201);
       const temp = await Client.login(h, address, 'Provisoire-1');
       await temp.post('/auth/change-password', { currentPassword: 'Provisoire-1', newPassword: 'Definitif#Averi-1' }).expect(200);
       return Client.login(h, address, 'Definitif#Averi-1');
     };
-    const orphan = await signIn(`reunion-seul-${tag}@test.local`);
-    expect((await orphan.get('/me/meeting').expect(404)).body.code).toBe('EMPLOYEE_NOT_LINKED');
 
-    const address = `reunion-fiche-${tag}@test.local`;
-    await h.prisma.employee.create({ data: { companyId, employeeNumber: 'R-2', firstName: 'Ange', lastName: 'Test', email: address, hireDate: new Date('2026-01-01') } });
-    await (await signIn(address)).get('/me/meeting').expect(200);
+    // ========== Le rôle Employé exige une fiche ; la fiche choisie est reliée et ne peut plus l'être ==========
+    expect((await invite(`reunion-sans-${tag}@test.local`, { roleCodes: ['EMPLOYEE'] }).expect(400)).body.code).toBe('EMPLOYEE_REQUIRED');
+    const file = await make('R-2');
+    const chosen = `reunion-choix-${tag}@test.local`;
+    await invite(chosen, { roleCodes: ['EMPLOYEE'], employeeId: file.id }).expect(201);
+    await (await signIn(chosen)).get('/me/meeting').expect(200);
+    await invite(`reunion-double-${tag}@test.local`, { roleCodes: ['EMPLOYEE'], employeeId: file.id }).expect(409);
+
+    const external = `reunion-externe-${tag}@test.local`;
+    await invite(external, { roleCodes: ['ACCOUNTANT'] }).expect(201);
+    const users = (await admin.get(`/users?search=${external}`).expect(200)).body;
+    expect(users.items[0].employee).toBeNull();
+    const later = await make('R-3');
+    expect((await admin.get('/users/linkable-employees').expect(200)).body.map((e: { id: string }) => e.id)).toContain(later.id);
+    await admin.post(`/users/${users.items[0].membershipId}/link-employee`, { employeeId: later.id }).expect(200);
+    await (await signIn(external)).get('/me/meeting').expect(200);
+  });
+
+  it('compte Employé sans fiche : message explicite', async () => {
+    const orphan = await Client.login(h, (await makeUser(h, 'reunion-orphelin', [{ companyId, role: 'EMPLOYEE' }])).email);
+    expect((await orphan.get('/me/meeting').expect(404)).body.code).toBe('EMPLOYEE_NOT_LINKED');
   });
 
   it('refuse la présence hors du jour de la réunion', async () => {

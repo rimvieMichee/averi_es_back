@@ -114,7 +114,9 @@ export const OPS: Record<string, OpDoc> = {
   DocumentsController_download: { tag: 'Documents', summary: 'Télécharger un fichier (lien signé)', description: 'Route publique : l\'autorisation est le jeton signé HMAC (`t`) émis après contrôle d\'accès, valable 60 s. 404 si invalide ou expiré.' },
 
   UsersController_list: { tag: 'Utilisateurs et rôles', summary: 'Lister les utilisateurs de l\'entreprise', description: 'Inclut les invitations en attente.' },
-  UsersController_invite: { tag: 'Utilisateurs et rôles', summary: 'Inviter un utilisateur', description: 'Corps : prénom, nom, e-mail, `roleCodes`.' },
+  UsersController_invite: { tag: 'Utilisateurs et rôles', summary: 'Inviter un utilisateur', description: 'Corps : prénom, nom, e-mail, `roleCodes`, `employeeId` (fiche à relier, obligatoire avec le rôle Employé).' },
+  UsersController_linkable: { tag: 'Utilisateurs et rôles', summary: 'Fiches employé sans compte', description: 'Fiches proposées au rattachement.' },
+  UsersController_link: { tag: 'Utilisateurs et rôles', summary: 'Relier un compte à une fiche', description: 'Ajoute le rôle Employé au compte.' },
   UsersController_roles: { tag: 'Utilisateurs et rôles', summary: 'Modifier les rôles d\'un utilisateur', description: 'Refusé si cela retire le dernier administrateur ou viole la séparation des tâches (payroll.approve incompatible avec calculate, submit et payments.create).' },
   UsersController_deactivate: { tag: 'Utilisateurs et rôles', summary: 'Désactiver un utilisateur' },
   UsersController_reactivate: { tag: 'Utilisateurs et rôles', summary: 'Réactiver un utilisateur' },

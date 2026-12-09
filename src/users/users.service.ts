@@ -39,11 +39,54 @@ export class UsersService {
       this.prisma.companyMembership.count({ where }),
       this.prisma.invitation.findMany({ where: { companyId: ctx.companyId!, acceptedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, email: true, roleCodes: true, expiresAt: true } }),
     ]);
-    const items = rows.map((m) => ({ membershipId: m.id, status: m.status, createdAt: m.createdAt, ...m.user, roles: m.roles.map((r) => r.role) }));
+    const files = await this.prisma.employee.findMany({
+      where: { companyId: ctx.companyId!, userId: { in: rows.map((m) => m.user.id) } },
+      select: { userId: true, employeeNumber: true, firstName: true, lastName: true },
+    });
+    const items = rows.map((m) => ({ membershipId: m.id, status: m.status, createdAt: m.createdAt, ...m.user, roles: m.roles.map((r) => r.role), employee: files.find((f) => f.userId === m.user.id) ?? null }));
     return { ...paged(items, total, q, { search: q.search }), pendingInvitations: invitations };
   }
 
-  async invite(ctx: AuthContext, dto: { email: string; firstName: string; lastName: string; roleCodes: string[]; temporaryPassword?: string }) {
+  // ========== Fiches sans compte, proposées au rattachement ==========
+  linkableEmployees(ctx: AuthContext) {
+    return this.prisma.employee.findMany({
+      where: { companyId: ctx.companyId!, userId: null, status: { not: 'EXITED' } },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      select: { id: true, employeeNumber: true, firstName: true, lastName: true, email: true },
+    });
+  }
+
+  private async linkable(ctx: AuthContext, employeeId: string) {
+    const e = await this.prisma.employee.findFirst({ where: { id: employeeId, companyId: ctx.companyId! } });
+    if (!e) throw notFound();
+    if (e.userId) throw conflict('ALREADY_LINKED', 'Cette fiche employé est déjà reliée à un compte');
+    if (e.status === 'EXITED') throw conflict('EMPLOYEE_EXITED', 'Cet employé a quitté l\'entreprise');
+    return e;
+  }
+
+  // ========== Relie un compte existant à une fiche et lui ouvre l'espace employé ==========
+  async linkEmployee(ctx: AuthContext, membershipId: string, employeeId: string) {
+    const companyId = ctx.companyId!;
+    const m = await this.membership(ctx, membershipId);
+    await this.linkable(ctx, employeeId);
+    if (await this.prisma.employee.findFirst({ where: { companyId, userId: m.userId } })) throw conflict('USER_ALREADY_LINKED', 'Ce compte est déjà relié à une fiche employé');
+    const role = await this.prisma.role.findUniqueOrThrow({ where: { companyId_code: { companyId, code: 'EMPLOYEE' } } });
+    await this.prisma.$transaction([
+      this.prisma.employee.update({ where: { id: employeeId }, data: { userId: m.userId } }),
+      this.prisma.membershipRole.createMany({ data: [{ companyId, membershipId: m.id, roleId: role.id }], skipDuplicates: true }),
+    ]);
+    await this.audit.log({ actorId: ctx.userId, companyId, action: 'user.link-employee', resourceType: 'Employee', resourceId: employeeId, metadata: { membershipId: m.id } });
+    return { ok: true };
+  }
+
+  async invite(ctx: AuthContext, dto: { email: string; firstName: string; lastName: string; roleCodes: string[]; temporaryPassword?: string; employeeId?: string }) {
+    // ========== Une fiche choisie ouvre l'espace employé ; le rôle Employé sans fiche donnerait un espace vide ==========
+    if (dto.employeeId) {
+      await this.linkable(ctx, dto.employeeId);
+      dto.roleCodes = [...new Set([...dto.roleCodes, 'EMPLOYEE'])];
+    } else if (dto.roleCodes.includes('EMPLOYEE')) {
+      throw new BadRequestException({ code: 'EMPLOYEE_REQUIRED', message: 'Choisissez la fiche employé à relier à ce compte' });
+    }
     const roles = await this.prisma.role.findMany({ where: { companyId: ctx.companyId!, code: { in: dto.roleCodes } } });
     if (roles.length !== new Set(dto.roleCodes).size) throw notFound();
     const email = dto.email.toLowerCase();
@@ -54,11 +97,7 @@ export class UsersService {
       const companyId = ctx.companyId!;
       const user = await this.prisma.$transaction(async (tx) => {
         const created = await createTemporaryAccount(tx, { companyId, email, firstName: dto.firstName, lastName: dto.lastName, passwordHash, roleCodes: dto.roleCodes });
-        // ========== Rôle Employé : rattache la fiche de même adresse, seulement s'il n'y en a qu'une et qu'elle est libre ==========
-        if (dto.roleCodes.includes('EMPLOYEE')) {
-          const files = await tx.employee.findMany({ where: { companyId, email: { equals: email, mode: 'insensitive' } }, select: { id: true, userId: true }, take: 2 });
-          if (files.length === 1 && !files[0].userId) await tx.employee.update({ where: { id: files[0].id }, data: { userId: created.id } });
-        }
+        if (dto.employeeId) await tx.employee.update({ where: { id: dto.employeeId }, data: { userId: created.id } });
         return created;
       });
       await this.audit.log({ actorId: ctx.userId, companyId: ctx.companyId, action: 'user.create', resourceType: 'User', resourceId: user.id, metadata: { email, roles: dto.roleCodes } });
@@ -68,7 +107,7 @@ export class UsersService {
     await this.prisma.$transaction(async (tx) => {
       await tx.invitation.updateMany({ where: { companyId: ctx.companyId!, email, acceptedAt: null }, data: { expiresAt: new Date() } });
       await tx.invitation.create({
-        data: { companyId: ctx.companyId!, email, firstName: dto.firstName, lastName: dto.lastName, roleCodes: dto.roleCodes, tokenHash: createHash('sha256').update(token).digest('hex'), invitedById: ctx.userId, expiresAt: new Date(Date.now() + 7 * 86_400_000) },
+        data: { companyId: ctx.companyId!, email, firstName: dto.firstName, lastName: dto.lastName, roleCodes: dto.roleCodes, employeeId: dto.employeeId, tokenHash: createHash('sha256').update(token).digest('hex'), invitedById: ctx.userId, expiresAt: new Date(Date.now() + 7 * 86_400_000) },
       });
     });
     await this.mail.send(email, 'Invitation Averi', `${this.config.get('WEB_ORIGIN', { infer: true })}/accept-invitation?token=${token}\nCe lien expire dans 7 jours.`);
@@ -78,8 +117,11 @@ export class UsersService {
 
   async setRoles(ctx: AuthContext, membershipId: string, roleCodes: string[]) {
     const m = await this.membership(ctx, membershipId);
-    const roles = await this.prisma.role.findMany({ where: { companyId: ctx.companyId!, code: { in: roleCodes } } });
-    if (roles.length !== new Set(roleCodes).size || roles.length === 0) throw notFound();
+    // ========== Un compte relié à une fiche conserve son espace employé quand son rôle change ==========
+    const linked = await this.prisma.employee.findFirst({ where: { companyId: ctx.companyId!, userId: m.userId }, select: { id: true } });
+    const codes = [...new Set(linked ? [...roleCodes, 'EMPLOYEE'] : roleCodes)];
+    const roles = await this.prisma.role.findMany({ where: { companyId: ctx.companyId!, code: { in: codes } } });
+    if (roles.length !== codes.length || roles.length === 0) throw notFound();
     // ========== Interdit de retirer le rôle ADMIN au dernier administrateur actif ==========
     if (!roleCodes.includes('ADMIN')) await this.assertNotLastAdmin(ctx, m.id);
     await this.prisma.$transaction([
