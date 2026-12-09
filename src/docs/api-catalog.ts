@@ -30,7 +30,7 @@ export const OPS: Record<string, OpDoc> = {
   AuthController_refresh: { tag: 'Authentification', summary: 'Renouveler la session', description: 'Rotation du refresh token (la réutilisation d\'un ancien jeton révoque toute la famille). Exige l\'en-tête `X-CSRF-Token`. La valeur du cookie `averi_csrf` change à chaque appel.' },
   AuthController_logout: { tag: 'Authentification', summary: 'Se déconnecter', description: 'Révoque la session et efface les cookies. Répond 204.' },
   AuthController_me: { tag: 'Authentification', summary: 'Profil de l\'utilisateur connecté', description: 'Identité, rôles, permissions effectives, entreprises accessibles et entreprise active.' },
-  MeetingsController_sessions: { tag: 'Réunions', summary: 'Séances de réunion', description: '12 dernières séances avec présents et points reçus.' },
+  MeetingsController_sessions: { tag: 'Réunions', summary: 'Séances de réunion', description: 'Séances d\'un mois (`year`, `month`, par défaut le mois en cours) avec présents et points reçus, et années disponibles.' },
   MeetingsController_settings: { tag: 'Réunions', summary: 'Jour de réunion', description: 'Jour (1 = lundi) et heure de la réunion hebdomadaire.' },
   MeetingsController_update: { tag: 'Réunions', summary: 'Choisir le jour de réunion', description: 'Les séances à venir sans présence ni point envoyé suivent le nouveau jour ; les brouillons sont conservés.' },
   MeetingsController_list: { tag: 'Réunions', summary: 'Participations', description: 'Tableau paginé : employé, date de séance, heures de présence et d\'envoi.' },

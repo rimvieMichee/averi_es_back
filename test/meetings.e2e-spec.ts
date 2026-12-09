@@ -44,7 +44,13 @@ describe('Réunions', () => {
     const detail = (await hr.get(`/meetings/participations/${list.items[0].id}`).expect(200)).body;
     expect(detail.activities).toEqual(report.activities);
     expect(detail.plans).toEqual(report.plans);
-    expect((await hr.get('/meetings').expect(200)).body.items[0].submitted).toBe(1);
+    const when = new Date(mine.meeting.date);
+    const month = (await hr.get(`/meetings?year=${when.getUTCFullYear()}&month=${when.getUTCMonth() + 1}`).expect(200)).body;
+    expect(month.items.find((m: { id: string }) => m.id === id).submitted).toBe(1);
+    expect(month.years).toContain(month.year);
+    // ========== Un autre mois ne contient pas cette séance ==========
+    expect((await hr.get(`/meetings?year=${month.year - 1}&month=1`).expect(200)).body.items).toEqual([]);
+    await hr.get('/meetings?month=13').expect(400);
 
     // ========== L'employé ne lit pas les points des autres ; une autre entreprise non plus ==========
     await employee.get('/meetings/participations').expect(403);

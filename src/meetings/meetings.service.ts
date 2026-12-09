@@ -8,7 +8,7 @@ import { siteEmployee } from '../common/site.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { isoWeekday, meetingPeriods, nextOccurrence } from './meeting-dates.js';
-import type { MeetingDraftDto, MeetingReportDto, MeetingSettingsDto, ParticipationListQuery } from './meetings.dto.js';
+import type { MeetingDraftDto, MeetingReportDto, MeetingSettingsDto, ParticipationListQuery, SessionsQuery } from './meetings.dto.js';
 
 const EMPLOYEE = { select: { employeeNumber: true, firstName: true, lastName: true } } as const;
 // ========== Les responsables ne voient que les présences et les points envoyés, jamais un brouillon ==========
@@ -66,19 +66,29 @@ export class MeetingsService {
     return current.isToday ? [current, await this.session(companyId, addDaysUTC(current.date, 7), current.time)] : [current];
   }
 
-  // ========== Responsables : les 12 dernières séances avec le nombre de présents et de points reçus ==========
-  async sessions(ctx: AuthContext) {
+  // ========== Responsables : les séances d'un mois, avec présents et points reçus ==========
+  async sessions(ctx: AuthContext, q: SessionsQuery) {
     const companyId = ctx.companyId!;
     const current = await this.current(companyId);
+    const now = today();
+    const year = q.year ?? now.getUTCFullYear();
+    const month = q.month ?? now.getUTCMonth() + 1;
     // ========== La séance préparée à l'avance par les employés n'apparaît qu'à son tour ==========
-    const meetings = await this.prisma.meeting.findMany({ where: { companyId, ...(current ? { date: { lte: current.date } } : {}) }, orderBy: { date: 'desc' }, take: 12 });
+    const upTo = current ? { lte: current.date } : {};
+    const [meetings, all] = await Promise.all([
+      this.prisma.meeting.findMany({
+        where: { companyId, date: { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)), ...upTo } }, orderBy: { date: 'asc' },
+      }),
+      this.prisma.meeting.findMany({ where: { companyId, date: upTo }, select: { date: true } }),
+    ]);
+    const years = [...new Set([...all.map((m) => m.date.getUTCFullYear()), now.getUTCFullYear(), year])].sort((a, b) => b - a);
     const employee = siteEmployee(ctx);
     const [headcount, rows] = await Promise.all([
       this.prisma.employee.count({ where: { companyId, status: { not: 'EXITED' }, ...employee } }),
       this.prisma.meetingParticipation.findMany({ where: { companyId, meetingId: { in: meetings.map((m) => m.id) }, employee }, select: { meetingId: true, presentAt: true, submittedAt: true } }),
     ]);
     return {
-      headcount,
+      headcount, year, month, years,
       currentId: current?.id ?? null,
       items: meetings.map((m) => ({
         id: m.id, date: m.date, activityFrom: m.activityFrom, activityTo: m.activityTo,

@@ -28,6 +28,12 @@ export class MeetingDraftDto {
   @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => DraftItemDto) plans!: DraftItemDto[];
 }
 
+// ========== Séances d'un mois (par défaut : le mois en cours) ==========
+export class SessionsQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) year?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(12) month?: number;
+}
+
 export class ParticipationListQuery extends PageQuery {
   @IsOptional() @IsUUID() meetingId?: string;
 }
