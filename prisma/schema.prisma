@@ -123,6 +123,13 @@ enum PayoutListStatus {
   REJECTED
 }
 
+// ========== Les trois validations exigées : responsable entreprise (DG), responsable RH, responsable comptable ==========
+enum PayoutCapacity {
+  COMPANY
+  HR
+  ACCOUNTING
+}
+
 enum PaymentMethod {
   CASH
   BANK_TRANSFER
@@ -970,13 +977,28 @@ model PayoutList {
   decidedAt     DateTime?
   decisionNote  String?
 
-  company Company      @relation(fields: [companyId], references: [id])
-  lines   PayoutLine[]
+  company   Company          @relation(fields: [companyId], references: [id])
+  lines     PayoutLine[]
+  approvals PayoutApproval[]
 
   @@unique([companyId, id])
   @@index([companyId, status])
   @@index([companyId, month])
   @@map("payout_lists")
+}
+
+model PayoutApproval {
+  id         String         @id @default(uuid()) @db.Uuid
+  companyId  String         @db.Uuid
+  listId     String         @db.Uuid
+  capacity   PayoutCapacity
+  userId     String         @db.Uuid
+  approvedAt DateTime       @default(now())
+
+  list PayoutList @relation(fields: [companyId, listId], references: [companyId, id], onDelete: Cascade)
+
+  @@unique([listId, capacity])
+  @@map("payout_approvals")
 }
 
 model PayoutLine {
@@ -990,9 +1012,9 @@ model PayoutLine {
   paidAt     DateTime?
   paidById   String?   @db.Uuid
 
-  company   Company    @relation(fields: [companyId], references: [id])
-  list      PayoutList @relation(fields: [companyId, listId], references: [companyId, id], onDelete: Cascade)
-  employee  Employee   @relation(fields: [companyId, employeeId], references: [companyId, id])
+  company  Company    @relation(fields: [companyId], references: [id])
+  list     PayoutList @relation(fields: [companyId, listId], references: [companyId, id], onDelete: Cascade)
+  employee Employee   @relation(fields: [companyId, employeeId], references: [companyId, id])
 
   @@unique([listId, employeeId])
   @@index([companyId, employeeId])

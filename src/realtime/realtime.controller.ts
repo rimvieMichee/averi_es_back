@@ -3,10 +3,11 @@ import { TokenService } from '../auth/token.service.js';
 import type { AuthContext } from '../common/auth-context.js';
 import { AuthenticatedOnly, Ctx } from '../common/decorators/index.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { PayoutsService } from '../payouts/payouts.service.js';
 
 @Controller()
 export class RealtimeController {
-  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) {}
+  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService, private readonly payouts: PayoutsService) {}
 
   // ========== Ticket de connexion WebSocket (valable 60 s) ==========
   @AuthenticatedOnly() @Get('realtime/ticket')
@@ -21,7 +22,7 @@ export class RealtimeController {
     const can = (p: string) => c.permissions.includes(p);
     const [notifications, toValidate, toPay] = await Promise.all([
       this.prisma.notification.count({ where: { companyId: c.companyId, userId: c.userId, readAt: null } }),
-      can('payouts.validate') ? this.prisma.payoutList.count({ where: { companyId: c.companyId, status: 'PENDING_VALIDATION' } }) : 0,
+      this.payouts.toValidateCount(c),
       can('payouts.mark') ? this.prisma.payoutList.count({ where: { companyId: c.companyId, status: 'VALIDATED', lines: { some: { paidAt: null } } } }) : 0,
     ]);
     return { notifications, payouts: toValidate + toPay };

@@ -53,24 +53,44 @@ describe('Listes de paiement', () => {
     await hr.post('/payouts', { month, lines: [{ employeeId: emps[0], amount: '10' }] }).expect(409);
   });
 
-  it('la RH ne peut ni valider ni cocher avant la validation ; le DG voit 1 à valider', async () => {
-    await hr.post(`/payouts/${id}/validate`).expect(403);
+  it('créée par la comptable : sa validation est déjà acquise, il en manque deux ; rien à cocher avant', async () => {
+    const one = (await director.get(`/payouts/${id}`).expect(200)).body;
+    expect(one.approvals.map((a: { capacity: string; by: string | null }) => [a.capacity, !!a.by])).toEqual([['COMPANY', false], ['HR', false], ['ACCOUNTING', true]]);
+    expect(one).toMatchObject({ canValidate: true, canReject: true });
+    expect((await accountant.get(`/payouts/${id}`).expect(200)).body.canValidate).toBe(false);
+    await accountant.post(`/payouts/${id}/validate`).expect(409);
+    await manager.post(`/payouts/${id}/validate`).expect(403);
     await hr.post(`/payouts/${id}/mark`, { paid: true }).expect(409);
     expect((await director.get('/badges').expect(200)).body.payouts).toBe(1);
-    expect((await hr.get('/badges').expect(200)).body.payouts).toBe(0);
+    expect((await hr.get('/badges').expect(200)).body.payouts).toBe(1);
+    expect((await accountant.get('/badges').expect(200)).body.payouts).toBe(0);
   });
 
-  it('le DG valide ; la RH est prévenue et coche tout le monde', async () => {
-    await director.post(`/payouts/${id}/validate`).expect(200);
+  it('les trois doivent valider : après le DG la liste reste en attente, après la RH elle est validée', async () => {
+    const first = (await director.post(`/payouts/${id}/validate`).expect(200)).body;
+    expect(first).toMatchObject({ status: 'PENDING_VALIDATION', missing: ['Responsable RH'] });
     await director.post(`/payouts/${id}/validate`).expect(409);
-    expect((await hr.get('/badges').expect(200)).body).toMatchObject({ payouts: 1, notifications: 1 });
-    expect((await accountant.get('/badges').expect(200)).body.notifications).toBe(1);
+    await hr.post(`/payouts/${id}/mark`, { paid: true }).expect(409);
+    expect((await hr.post(`/payouts/${id}/validate`).expect(200)).body.status).toBe('VALIDATED');
+    expect((await accountant.get('/badges').expect(200)).body.notifications).toBeGreaterThan(0);
+  });
+
+  it('la RH coche tout le monde ; l\'employé le voit dans ses paiements', async () => {
     await hr.post(`/payouts/${id}/mark`, { paid: true }).expect(200);
     const one = (await hr.get(`/payouts/${id}`).expect(200)).body;
     expect(one.lines.every((l: { paidAt: string | null }) => l.paidAt)).toBe(true);
     expect((await hr.get('/badges').expect(200)).body.payouts).toBe(0);
     const list = (await hr.get(`/payouts?month=${month}`).expect(200)).body.items[0];
-    expect(list).toMatchObject({ count: 3, paidCount: 3, total: '430000' });
+    expect(list).toMatchObject({ count: 3, paidCount: 3, total: '430000', approvedCount: 3 });
+    const email = `payout-emp-${Date.now()}@test.local`;
+    await h.prisma.employee.update({ where: { id: emps[0] }, data: { email } });
+    await hr.post(`/employees/${emps[0]}/account`, { temporaryPassword: 'Provisoire-1' }).expect(200);
+    const temp = await Client.login(h, email, 'Provisoire-1');
+    await temp.post('/auth/change-password', { currentPassword: 'Provisoire-1', newPassword: 'Definitif#Averi-1' }).expect(200);
+    const emp = await Client.login(h, email, 'Definitif#Averi-1');
+    const mine = (await emp.get('/me/payments').expect(200)).body.items;
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ amount: '140000', payroll: { period: { year: 2026, month: 12 } } });
   });
 
   it('la RH décoche une ligne', async () => {
@@ -79,13 +99,23 @@ describe('Listes de paiement', () => {
     expect((await hr.get(`/payouts/${id}`).expect(200)).body.lines.filter((l: { paidAt: string | null }) => l.paidAt)).toHaveLength(2);
   });
 
-  it('une liste rejetée est notifiée à l\'émetteur et libère les employés ; celle du DG est validée d\'office', async () => {
+  it('un seul refus rejette la liste ; libère les employés ; si les trois rôles sont réunis chez l\'émetteur, la liste est validée d\'office', async () => {
     const other = '2027-01';
     const l = (await hr.post('/payouts', { month: other, lines: [{ employeeId: emps[0], amount: '5000' }] }).expect(201)).body;
     await director.post(`/payouts/${l.id}/reject`, { reason: 'Montant à revoir' }).expect(200);
     expect((await hr.get(`/payouts/${l.id}`).expect(200)).body.status).toBe('REJECTED');
-    const self = (await director.post('/payouts', { month: other, lines: [{ employeeId: emps[0], amount: '5000' }] }).expect(201)).body;
-    expect(self.status).toBe('VALIDATED');
+    const again = (await hr.post('/payouts', { month: other, lines: [{ employeeId: emps[0], amount: '5000' }] }).expect(201)).body;
+    expect(again.status).toBe('PENDING_VALIDATION');
+    // ========== Un compte cumulant les trois rôles : une seule personne suffit (petite entreprise) ==========
+    const solo = await makeUser(h, 'payout-solo', [{ companyId, role: 'DIRECTOR' }]);
+    const ms = await h.prisma.companyMembership.findFirstOrThrow({ where: { companyId, userId: solo.id } });
+    for (const code of ['HR', 'ACCOUNTANT']) {
+      const role = await h.prisma.role.findUniqueOrThrow({ where: { companyId_code: { companyId, code } } });
+      await h.prisma.membershipRole.create({ data: { companyId, membershipId: ms.id, roleId: role.id } });
+    }
+    const one = await Client.login(h, solo.email);
+    const done = (await one.post('/payouts', { month: '2027-03', lines: [{ employeeId: emps[2], amount: '5000' }] }).expect(201)).body;
+    expect(done.status).toBe('VALIDATED');
   });
 
   it('WebSocket : un ticket valide donne accès aux événements, un faux ticket est refusé', async () => {

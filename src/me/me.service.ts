@@ -41,14 +41,18 @@ export class MeService {
 
   payslipUrl(ctx: AuthContext, id: string) { return this.payslips.downloadUrl(ctx, id, { selfOnly: true }); }
 
+  // ========== Paiements reçus : versements enregistrés sur une paie, et paiements cochés par la RH sur une liste validée ==========
   async payments(ctx: AuthContext, q: PageQuery) {
     const e = await this.employee(ctx);
-    const where = { companyId: e.companyId, payment: { status: 'CONFIRMED' as const }, payroll: { employeeId: e.id } };
-    const [rows, total] = await Promise.all([
-      this.prisma.paymentAllocation.findMany({ where, orderBy: { payment: { paidAt: 'desc' } }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, select: { amount: true, payment: { select: { paidAt: true, method: true, reference: true } }, payroll: { select: { period: { select: { year: true, month: true } } } } } }),
-      this.prisma.paymentAllocation.count({ where }),
+    const [allocs, lines] = await Promise.all([
+      this.prisma.paymentAllocation.findMany({ where: { companyId: e.companyId, payment: { status: 'CONFIRMED' }, payroll: { employeeId: e.id } }, orderBy: { payment: { paidAt: 'desc' } }, take: 300, select: { amount: true, payment: { select: { paidAt: true, method: true, reference: true } }, payroll: { select: { period: { select: { year: true, month: true } } } } } }),
+      this.prisma.payoutLine.findMany({ where: { companyId: e.companyId, employeeId: e.id, paidAt: { not: null }, list: { status: 'VALIDATED' } }, orderBy: { paidAt: 'desc' }, take: 300, select: { amount: true, paidAt: true, list: { select: { month: true } } } }),
     ]);
-    return paged(rows, total, q, {});
+    const all = [
+      ...allocs,
+      ...lines.map((l) => ({ amount: l.amount, payment: { paidAt: l.paidAt!, method: null, reference: null }, payroll: { period: { year: Number(l.list.month.slice(0, 4)), month: Number(l.list.month.slice(5)) } } })),
+    ].sort((x, y) => y.payment.paidAt.getTime() - x.payment.paidAt.getTime());
+    return paged(all.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), all.length, q, {});
   }
 
   // ========== Documents : uniquement ceux de l'employé marqués visibles ==========

@@ -4,10 +4,6 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import { addDaysUTC, today } from '../src/common/dates.js';
 import { isoWeekday, meetingPeriods } from '../src/meetings/meeting-dates.js';
 
-// ========== Points de réunion FICTIFS pour l'entreprise de démonstration (réunion du lundi) ==========
-// Usage local    : npm run db:seed:meetings
-// Usage Supabase : npm run db:seed:meetings:remote   (utilise REMOTE_DATABASE_URL)
-// Remplit la séance du dernier lundi écoulé ; les participations déjà saisies ne sont jamais modifiées.
 const EMAIL = process.env.DEMO_COMPANY_EMAIL ?? 'helloentreprise@gmail.com';
 
 const remote = process.env.SEED_TARGET === 'remote';
