@@ -36,6 +36,7 @@ export const OPS: Record<string, OpDoc> = {
   MeetingsController_settings: { tag: 'Réunions', summary: 'Jour de réunion', description: 'Jour (1 = lundi) et heure de la réunion hebdomadaire.' },
   MeetingsController_update: { tag: 'Réunions', summary: 'Choisir le jour de réunion', description: 'Les séances à venir sans présence ni point envoyé suivent le nouveau jour ; les brouillons sont conservés.' },
   MeetingsController_list: { tag: 'Réunions', summary: 'Participations', description: 'Tableau paginé : employé, date de séance, heures de présence et d\'envoi.' },
+  MeetingsController_exportCsv: { tag: 'Réunions', summary: 'Exporter une réunion (CSV)', description: 'Un employé par ligne : présence, activités et perspectives envoyées. Les brouillons ne sont jamais exportés. Export audité.' },
   MeetingsController_one: { tag: 'Réunions', summary: 'Détail d\'une participation', description: 'Activités de la semaine et perspectives envoyées par l\'employé.' },
   MyMeetingController_mine: { tag: 'Réunions', summary: 'Mes réunions ouvertes', description: 'Prochaine séance (et la suivante le jour J), périodes couvertes, ma participation et mon brouillon.' },
   PayoutsController_list: { tag: 'Listes de paiement', summary: 'Listes de paiement', description: 'Paginées, filtrables par statut et par mois, avec nombre d\'employés, payés et total.' },

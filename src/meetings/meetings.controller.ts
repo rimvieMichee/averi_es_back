@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Header, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../common/auth-context.js';
 import { Ctx, RequirePermissions } from '../common/decorators/index.js';
 import { PERMISSIONS as P } from '../common/permissions.js';
@@ -14,6 +14,8 @@ export class MeetingsController {
   @RequirePermissions(P.MEETINGS_READ) @Get('settings') settings(@Ctx() c: AuthContext) { return this.meetings.settings(c); }
   @RequirePermissions(P.MEETINGS_MANAGE) @Put('settings') update(@Ctx() c: AuthContext, @Body() d: MeetingSettingsDto) { return this.meetings.updateSettings(c, d); }
   @RequirePermissions(P.MEETINGS_READ) @Get('participations') list(@Ctx() c: AuthContext, @Query() q: ParticipationListQuery) { return this.meetings.participations(c, q); }
+  @RequirePermissions(P.MEETINGS_READ) @Get(':id/export') @Header('Content-Type', 'text/csv; charset=utf-8') @Header('Content-Disposition', 'attachment; filename="reunion.csv"')
+  exportCsv(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.meetings.exportCsv(c, id); }
   @RequirePermissions(P.MEETINGS_READ) @Get('participations/:id') one(@Ctx() c: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.meetings.participation(c, id); }
 }
 

@@ -115,6 +115,17 @@ describe('Réunions', () => {
     expect((await orphan.get('/me/meeting').expect(404)).body.code).toBe('EMPLOYEE_NOT_LINKED');
   });
 
+  it('export CSV d\'une séance : points envoyés, jamais les brouillons ; réservé aux responsables', async () => {
+    const d = new Date(Date.UTC(2026, 0, 5));
+    const meeting = await h.prisma.meeting.create({ data: { companyId, date: d, activityFrom: d, activityTo: d, planFrom: d, planTo: d } });
+    await h.prisma.meetingParticipation.create({ data: { companyId, meetingId: meeting.id, employeeId, submittedAt: new Date(), activities: report.activities, plans: report.plans, draft: { activities: [{ title: 'SECRET-BROUILLON', detail: '' }], plans: [] } } });
+    const csv = (await hr.get(`/meetings/${meeting.id}/export`).expect(200)).text;
+    expect(csv).toContain('Inventaire : Comptage du dépôt');
+    expect(csv).toContain('Livraisons : Tournée Bobo');
+    expect(csv).not.toContain('SECRET-BROUILLON');
+    await employee.get(`/meetings/${meeting.id}/export`).expect(403);
+  });
+
   it('refuse la présence hors du jour de la réunion', async () => {
     await hr.put('/meetings/settings', { weekday: todayDay === 1 ? 2 : 1 }).expect(200);
     await h.prisma.meetingParticipation.deleteMany({ where: { companyId } });

@@ -8,6 +8,7 @@ import { siteEmployee } from '../common/site.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { isoWeekday, meetingPeriods, nextOccurrence } from './meeting-dates.js';
+import { toCsv } from '../reports/reports.service.js';
 import type { MeetingDraftDto, MeetingReportDto, MeetingSettingsDto, ParticipationListQuery, SessionsQuery } from './meetings.dto.js';
 
 const EMPLOYEE = { select: { employeeNumber: true, firstName: true, lastName: true } } as const;
@@ -116,6 +117,23 @@ export class MeetingsService {
       this.prisma.meetingParticipation.count({ where }),
     ]);
     return paged(rows, total, q, { meetingId: q.meetingId, search: q.search });
+  }
+
+  // ========== Export d'une séance : un employé par ligne, présence et points envoyés (jamais les brouillons) ==========
+  async exportCsv(ctx: AuthContext, id: string) {
+    const meeting = await this.prisma.meeting.findFirst({ where: { id, companyId: ctx.companyId! } });
+    if (!meeting) throw notFound();
+    const rows = await this.prisma.meetingParticipation.findMany({
+      where: { companyId: ctx.companyId!, meetingId: id, AND: [{ employee: siteEmployee(ctx) }, VISIBLE] },
+      orderBy: { employee: { lastName: 'asc' } }, omit: { draft: true, draftSavedAt: true }, include: { employee: EMPLOYEE },
+    });
+    const items = (v: unknown) => (Array.isArray(v) ? (v as { title: string; detail: string }[]).map((i) => (i.detail ? `${i.title} : ${i.detail}` : i.title)).join(' | ') : '');
+    const when = (d: Date | null) => (d ? d.toISOString().slice(0, 16).replace('T', ' ') : '');
+    await this.audit.log({ actorId: ctx.userId, companyId: ctx.companyId, action: 'export.meeting', resourceType: 'Meeting', resourceId: id });
+    return toCsv([
+      ['Réunion', 'Matricule', 'Nom', 'Prénom', 'Présent le (UTC)', 'Point envoyé le (UTC)', 'Activités de la semaine', 'Perspectives'],
+      ...rows.map((r) => [meeting.date.toISOString().slice(0, 10), r.employee.employeeNumber, r.employee.lastName, r.employee.firstName, when(r.presentAt), when(r.submittedAt), items(r.activities), items(r.plans)]),
+    ]);
   }
 
   async participation(ctx: AuthContext, id: string) {
