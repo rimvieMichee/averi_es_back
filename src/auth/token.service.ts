@@ -26,6 +26,20 @@ export class TokenService {
     }
   }
 
+  // ========== Ticket WebSocket : 60 s, usage unique par connexion (le proxy du front ne relaie pas les cookies vers l'API) ==========
+  signTicket(payload: AccessPayload): Promise<string> {
+    return this.jwt.signAsync({ ...payload, typ: 'ws' }, { expiresIn: 60 });
+  }
+
+  async verifyTicket(token: string): Promise<AccessPayload | null> {
+    try {
+      const p = await this.jwt.verifyAsync<AccessPayload & { typ?: string }>(token, { algorithms: ['HS256'] });
+      return p.typ === 'ws' ? { sub: p.sub, cid: p.cid } : null;
+    } catch {
+      return null;
+    }
+  }
+
   // ========== Jeton opaque : seul son hash SHA-256 est stocké en base ==========
   newOpaque(): { token: string; hash: string } {
     const token = randomBytes(48).toString('base64url');

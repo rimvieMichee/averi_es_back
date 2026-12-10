@@ -116,6 +116,13 @@ enum PaymentStatus {
   REVERSED
 }
 
+// ========== Liste de paiement mensuelle : soumise par la RH/comptable, validée par le responsable, cochée par la RH ==========
+enum PayoutListStatus {
+  PENDING_VALIDATION
+  VALIDATED
+  REJECTED
+}
+
 enum PaymentMethod {
   CASH
   BANK_TRANSFER
@@ -144,6 +151,8 @@ enum NotificationType {
   PAYROLL_REJECTED
   PAYSLIP_AVAILABLE
   SUBSCRIPTION_DUE
+  PAYOUT_TO_VALIDATE
+  PAYOUT_DECIDED
 }
 
 // ========== SAAS : ENTREPRISES, FORFAITS, ABONNEMENTS ==========
@@ -186,6 +195,8 @@ model Company {
   payslips           Payslip[]
   adjustments        PayrollAdjustment[]
   payments           Payment[]
+  payoutLists        PayoutList[]
+  payoutLines        PayoutLine[]
   allocations        PaymentAllocation[]
   files              StoredFile[]
   notifications      Notification[]
@@ -305,22 +316,22 @@ model SubscriptionPayment {
 // ========== IDENTITÉ : UTILISATEURS, SESSIONS, APPARTENANCES, RBAC ==========
 
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  email        String     @unique
-  passwordHash String?
-  firstName    String
-  lastName     String
+  id                 String     @id @default(uuid()) @db.Uuid
+  email              String     @unique
+  passwordHash       String?
+  firstName          String
+  lastName           String
   // ========== Super Administrateur : compte plateforme sans appartenance d'entreprise ==========
-  isSuperAdmin Boolean    @default(false)
-  status       UserStatus @default(INVITED)
+  isSuperAdmin       Boolean    @default(false)
+  status             UserStatus @default(INVITED)
   // ========== Mot de passe provisoire attribué par un administrateur : changement imposé à la première connexion ==========
-  mustChangePassword Boolean @default(false)
-  mfaSecretEnc String?
-  failedLogins Int        @default(0)
-  lockedUntil  DateTime?
-  lastLoginAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  mustChangePassword Boolean    @default(false)
+  mfaSecretEnc       String?
+  failedLogins       Int        @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   memberships   CompanyMembership[]
   refreshTokens RefreshToken[]
@@ -543,18 +554,19 @@ model Employee {
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
-  company     Company                   @relation(fields: [companyId], references: [id])
-  user        User?                     @relation(fields: [userId], references: [id])
-  assignments EmployeeAssignment[]
-  histories   EmployeeHistory[]
-  contracts   EmploymentContract[]
-  documents   EmployeeDocument[]
-  salaries    SalaryHistory[]
-  components  EmployeeSalaryComponent[]
-  payrolls    Payroll[]
-  variables   PayrollVariable[]
-  corrections CorrectionRequest[]
+  company        Company                   @relation(fields: [companyId], references: [id])
+  user           User?                     @relation(fields: [userId], references: [id])
+  assignments    EmployeeAssignment[]
+  histories      EmployeeHistory[]
+  contracts      EmploymentContract[]
+  documents      EmployeeDocument[]
+  salaries       SalaryHistory[]
+  components     EmployeeSalaryComponent[]
+  payrolls       Payroll[]
+  variables      PayrollVariable[]
+  corrections    CorrectionRequest[]
   participations MeetingParticipation[]
+  payoutLines    PayoutLine[]
 
   @@unique([companyId, id])
   @@unique([companyId, employeeNumber])
@@ -945,6 +957,48 @@ model PaymentAllocation {
   @@map("payment_allocations")
 }
 
+model PayoutList {
+  id            String           @id @default(uuid()) @db.Uuid
+  companyId     String           @db.Uuid
+  // ========== Mois concerné, au format AAAA-MM ==========
+  month         String
+  status        PayoutListStatus @default(PENDING_VALIDATION)
+  note          String?
+  submittedById String           @db.Uuid
+  submittedAt   DateTime         @default(now())
+  decidedById   String?          @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+
+  company Company      @relation(fields: [companyId], references: [id])
+  lines   PayoutLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, status])
+  @@index([companyId, month])
+  @@map("payout_lists")
+}
+
+model PayoutLine {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId  String    @db.Uuid
+  listId     String    @db.Uuid
+  employeeId String    @db.Uuid
+  // ========== Salaire de base au moment de l'envoi, et montant à verser (modifiable) ==========
+  baseSalary Decimal   @db.Decimal(18, 2)
+  amount     Decimal   @db.Decimal(18, 2)
+  paidAt     DateTime?
+  paidById   String?   @db.Uuid
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  list      PayoutList @relation(fields: [companyId, listId], references: [companyId, id], onDelete: Cascade)
+  employee  Employee   @relation(fields: [companyId, employeeId], references: [companyId, id])
+
+  @@unique([listId, employeeId])
+  @@index([companyId, employeeId])
+  @@map("payout_lines")
+}
+
 // ========== TRANSVERSE ==========
 
 model Notification {
@@ -1058,19 +1112,19 @@ model Meeting {
 
 // ========== Participation d'un employé : présence et point hebdomadaire (activités + perspectives) ==========
 model MeetingParticipation {
-  id          String    @id @default(uuid()) @db.Uuid
-  companyId   String    @db.Uuid
-  meetingId   String    @db.Uuid
-  employeeId  String    @db.Uuid
-  presentAt   DateTime?
-  submittedAt DateTime?
-  activities  Json      @default("[]")
-  plans       Json      @default("[]")
+  id           String    @id @default(uuid()) @db.Uuid
+  companyId    String    @db.Uuid
+  meetingId    String    @db.Uuid
+  employeeId   String    @db.Uuid
+  presentAt    DateTime?
+  submittedAt  DateTime?
+  activities   Json      @default("[]")
+  plans        Json      @default("[]")
   // ========== Brouillon visible par le seul employé : { activities, plans } ==========
   draft        Json?
   draftSavedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   company  Company  @relation(fields: [companyId], references: [id])
   meeting  Meeting  @relation(fields: [companyId, meetingId], references: [companyId, id])

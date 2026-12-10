@@ -5,12 +5,13 @@ import { notFound } from '../common/errors.js';
 import { paged, PageQuery } from '../common/pagination/page.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 
-type NotifType = 'CONTRACT_EXPIRING' | 'PAYROLL_TO_APPROVE' | 'PAYROLL_REJECTED' | 'PAYSLIP_AVAILABLE' | 'SUBSCRIPTION_DUE';
+type NotifType = 'CONTRACT_EXPIRING' | 'PAYROLL_TO_APPROVE' | 'PAYROLL_REJECTED' | 'PAYSLIP_AVAILABLE' | 'SUBSCRIPTION_DUE' | 'PAYOUT_TO_VALIDATE' | 'PAYOUT_DECIDED';
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly realtime: RealtimeService) {}
 
   // ========== Création idempotente : la clé de déduplication empêche tout doublon lors d'un rejeu ==========
   async notify(companyId: string, userIds: string[], type: NotifType, title: string, body: string | null, dedupBase: string) {
@@ -23,6 +24,8 @@ export class NotificationsService {
         if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
       }
     }
+    // ========== Temps réel : les destinataires rafraîchissent leurs compteurs ==========
+    if (created > 0) this.realtime.toUsers(userIds);
     return created;
   }
 

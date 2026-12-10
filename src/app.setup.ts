@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
 import { enrichSwagger } from './docs/swagger.js';
 import type { AuthedRequest } from './common/auth-context.js';
+import { AveriIoAdapter } from './realtime/realtime.adapter.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 
 // ========== Configuration commune à main.ts et aux tests e2e ==========
@@ -23,6 +24,7 @@ export function configureApp(app: INestApplication, opts: { swagger?: boolean; w
     next();
   });
   if (opts.webOrigin) app.enableCors({ origin: opts.webOrigin, credentials: true, allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key', 'X-Establishment-Id'] });
+  app.useWebSocketAdapter(new AveriIoAdapter(app, opts.webOrigin));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   if (opts.swagger) {
